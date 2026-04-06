@@ -1,0 +1,97 @@
+---
+title: "Downloading the project"
+description: "How to get the FTC Robot Controller SDK onto your computer."
+---
+
+There are three ways to get the FTC Robot Controller SDK project onto your machine. All three give you the same project structure; the main differences are whether you get a full git history and whether you want prebuilt APKs.
+
+<Note>
+  If you program your robot using **Blocks** or **OnBot Java** through the browser interface, you do not need to download this repository at all. Downloads are only required for Android Studio development.
+</Note>
+
+## Options
+
+<Tabs>
+  <Tab title="Git clone">
+    Clone the repository to get the full git history and easy access to future updates:
+
+    ```bash
+    git clone https://github.com/FIRST-Tech-Challenge/FtcRobotController.git
+    ```
+
+    To update later, run `git pull` inside the cloned folder.
+  </Tab>
+  <Tab title="Download ZIP">
+    On the [main repository page](https://github.com/FIRST-Tech-Challenge/FtcRobotController), click the **Code** button and then **Download ZIP**.
+
+    Downloading as a ZIP keeps the download size manageable and does not require git. Extract the archive before importing into Android Studio.
+  </Tab>
+  <Tab title="Releases page">
+    The [Releases page](https://github.com/FIRST-Tech-Challenge/FtcRobotController/releases) provides:
+
+    - A `.zip` or `.tar.gz` archive of the source at each tagged release
+    - **Prebuilt APKs** for the Robot Controller and Driver Station apps — useful if you need to update the app on a device without building from source
+
+    Download the source archive for Android Studio development, or grab an APK if you only need to update the app firmware.
+  </Tab>
+</Tabs>
+
+## Project structure
+
+After downloading and extracting, the project folder contains:
+
+```
+FtcRobotController/
+├── src/main/java/org/firstinspires/ftc/robotcontroller/
+│   └── external/samples/
+│       ├── BasicOpMode_Linear.java
+│       └── ... (many more samples)
+TeamCode/
+└── src/main/java/org/firstinspires/ftc/teamcode/
+    └── readme.md
+libs/
+    └── (AAR library files)
+build.common.gradle
+build.dependencies.gradle
+build.gradle
+settings.gradle
+gradle.properties
+```
+
+| Path | Description |
+|---|---|
+| `FtcRobotController/` | The core SDK module. Contains the app entry point, hardware drivers, and all sample OpModes. **Do not modify this module.** |
+| `TeamCode/` | Your team's module. Copy sample OpModes here and write your robot code here. |
+| `libs/` | Local AAR library files used by the build. |
+| `build.dependencies.gradle` | Declares the `org.firstinspires.ftc` Maven dependencies shared across modules. |
+| `build.common.gradle` | Shared build configuration (Java compatibility, signing, etc.). |
+| `settings.gradle` | Registers the `FtcRobotController` and `TeamCode` modules with Gradle. |
+
+## Where to put your team code
+
+All team code belongs in the **`TeamCode`** module at:
+
+```
+TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
+```
+
+The recommended workflow is:
+
+1. Browse sample OpModes in `FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/`.
+2. Copy the sample you want into the `teamcode` package inside `TeamCode`.
+3. Rename the class and remove the `@Disabled` annotation to make it visible on the Driver Station.
+
+<Tip>
+  Keeping your team code in `TeamCode` and leaving `FtcRobotController` untouched makes it straightforward to merge future SDK updates — you only need to update the `FtcRobotController` module without touching your team's code.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Android Studio setup" icon="wrench" href="/setup/android-studio">
+    Import the project and configure Android Studio for deployment.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Copy a sample OpMode and run it on your robot.
+  </Card>
+</CardGroup>

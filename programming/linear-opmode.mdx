@@ -1,0 +1,160 @@
+---
+title: "LinearOpMode"
+description: "Write sequential robot programs using LinearOpMode. Covers runOpMode(), waitForStart(), opModeIsActive(), and the full BasicOpMode_Linear example."
+---
+
+`LinearOpMode` is the base class for sequential OpModes. You override a single method — `runOpMode()` — and write your robot logic top-to-bottom as ordinary Java. The SDK runs `runOpMode()` on a dedicated thread and blocks that thread at `waitForStart()` until the driver presses **START**.
+
+## Extending LinearOpMode
+
+```java
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+
+@TeleOp(name = "My Linear OpMode", group = "Linear OpMode")
+public class MyLinearOpMode extends LinearOpMode {
+
+    @Override
+    public void runOpMode() {
+        // all logic goes here
+    }
+}
+```
+
+`runOpMode()` is the single entry point. Everything happens inside it: hardware initialization, waiting for start, the run loop, and any cleanup.
+
+## Key methods
+
+### waitForStart()
+
+`waitForStart()` blocks `runOpMode()` until the driver presses **START** on the Driver Station. Put all hardware initialization before this call so devices are ready the moment the match begins.
+
+```java
+@Override
+public void runOpMode() {
+    // initialize hardware here
+    leftDrive = hardwareMap.get(DcMotor.class, "left_drive");
+
+    waitForStart(); // blocks until START is pressed
+
+    // match is now running
+}
+```
+
+<Warning>Never access gamepad input or drive motors before `waitForStart()` returns. The robot is not allowed to move during the init phase.</Warning>
+
+### opModeIsActive()
+
+`opModeIsActive()` returns `true` while the OpMode is running and `false` the moment the driver presses **STOP** or the match ends. Use it as the condition of your main run loop.
+
+```java
+while (opModeIsActive()) {
+    double drive = -gamepad1.left_stick_y;
+    double turn  =  gamepad1.right_stick_x;
+    leftDrive.setPower(Range.clip(drive + turn, -1.0, 1.0));
+    rightDrive.setPower(Range.clip(drive - turn, -1.0, 1.0));
+
+    telemetry.addData("Status", "Running");
+    telemetry.update();
+}
+```
+
+<Note>`opModeIsActive()` also calls `Thread.yield()` internally, giving the SDK a chance to process stop signals. Do not replace it with a plain `true` loop.</Note>
+
+### opModeInInit()
+
+`opModeInInit()` returns `true` during the init phase — after `runOpMode()` starts but before `waitForStart()` returns. Use it if you need to perform work (such as displaying sensor status) while waiting for the driver to press **START**.
+
+```java
+@Override
+public void runOpMode() {
+    imu.initialize(parameters);
+
+    while (opModeInInit()) {
+        telemetry.addData("IMU status", imu.isGyroCalibrated() ? "Ready" : "Calibrating...");
+        telemetry.update();
+    }
+
+    // waitForStart() is implied when opModeInInit() becomes false
+    waitForStart();
+    // ...
+}
+```
+
+### terminateOpModeNow()
+
+Call `terminateOpModeNow()` to end the OpMode immediately from anywhere inside `runOpMode()`. This is equivalent to the driver pressing **STOP**.
+
+```java
+if (criticalSensorFailed) {
+    telemetry.addData("Error", "Sensor not found — stopping");
+    telemetry.update();
+    terminateOpModeNow();
+}
+```
+
+<Tip>Use `terminateOpModeNow()` for safety stops and error conditions, not for normal program flow.</Tip>
+
+## Full example: BasicOpMode\_Linear
+
+The following is the complete `BasicOpMode_Linear.java` sample from the SDK. It demonstrates a minimal TeleOp using POV drive — the left stick drives forward/back and the right stick steers.
+
+```java
+@TeleOp(name="Basic: Linear OpMode", group="Linear OpMode")
+@Disabled
+public class BasicOpMode_Linear extends LinearOpMode {
+
+    // Declare OpMode members.
+    private ElapsedTime runtime = new ElapsedTime();
+    private DcMotor leftDrive = null;
+    private DcMotor rightDrive = null;
+
+    @Override
+    public void runOpMode() {
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
+
+        // Initialize the hardware variables. Note that the strings used here as parameters
+        // to 'get' must correspond to the names assigned during the robot configuration
+        // step (using the FTC Robot Controller app on the phone).
+        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+        // To drive forward, most robots need the motor on one side to be reversed, because
+        // the axles point in opposite directions.
+        leftDrive.setDirection(DcMotor.Direction.REVERSE);
+        rightDrive.setDirection(DcMotor.Direction.FORWARD);
+
+        // Wait for the game to start (driver presses START)
+        waitForStart();
+        runtime.reset();
+
+        // run until the end of the match (driver presses STOP)
+        while (opModeIsActive()) {
+
+            // POV Mode: left stick goes forward, right stick turns.
+            double drive = -gamepad1.left_stick_y;
+            double turn  =  gamepad1.right_stick_x;
+            double leftPower  = Range.clip(drive + turn, -1.0, 1.0);
+            double rightPower = Range.clip(drive - turn, -1.0, 1.0);
+
+            // Send calculated power to wheels
+            leftDrive.setPower(leftPower);
+            rightDrive.setPower(rightPower);
+
+            // Show the elapsed game time and wheel power.
+            telemetry.addData("Status", "Run Time: " + runtime.toString());
+            telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftPower, rightPower);
+            telemetry.update();
+        }
+    }
+}
+```
+
+Source: `FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/BasicOpMode_Linear.java`
+
+## Thread safety
+
+`runOpMode()` runs on its own thread. The SDK internally synchronizes hardware access, so you don't need to lock hardware devices yourself. However, if you spin up additional threads (for example, a background vision thread), you are responsible for synchronizing any shared state between those threads and `runOpMode()`.
+
+<Warning>Do not call `waitForStart()` or `opModeIsActive()` from a thread other than the one running `runOpMode()`. These methods are not thread-safe for cross-thread use.</Warning>

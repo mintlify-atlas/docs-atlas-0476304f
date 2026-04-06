@@ -1,122 +1,95 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "FTC Robot Controller SDK",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#e91c22",
+    "light": "#1d69b1",
+    "dark": "#bba7ac"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/6c6e2db0-987d-4d3b-9c48-19819ba2fb22.png",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/FIRST-Tech-Challenge/FtcRobotController"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/FIRST-Tech-Challenge/FtcRobotController"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "setup/android-studio",
+              "setup/downloading-project"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Programming Basics",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "programming/opmode-overview",
+              "programming/linear-opmode",
+              "programming/iterative-opmode",
+              "programming/hardware-map",
+              "programming/telemetry"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Hardware & Sensors",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "hardware/motors-servos",
+              "hardware/sensors",
+              "hardware/imu",
+              "hardware/gamepads"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Vision",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "vision/vision-portal",
+              "vision/apriltag",
+              "vision/color-processing"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/onbot-java",
+              "guides/blocks",
+              "guides/sample-opmodes",
+              "guides/teamcode-setup"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "API Reference",
             "pages": [
-              "api-reference/introduction"
+              "reference/opmode-api",
+              "reference/hardware-api",
+              "reference/vision-api"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Release Notes",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "reference/changelog"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,331 @@
+---
+title: "OpMode API Reference"
+description: "Complete reference for LinearOpMode, OpMode, fields, and annotations in the FTC SDK."
+---
+
+The FTC SDK provides two base classes for writing robot programs: `LinearOpMode` for sequential, top-to-bottom logic and `OpMode` for event-driven iterative programs. Both are registered on the Driver Station via annotations.
+
+<Note>
+All OpMode classes must be annotated with `@TeleOp` or `@Autonomous` to appear on the Driver Station menu. Add `@Disabled` to hide a class during development.
+</Note>
+
+---
+
+## LinearOpMode
+
+`LinearOpMode` extends `OpMode` and runs your code in a single sequential thread. Override `runOpMode()` and structure your program around calls to `waitForStart()` and `opModeIsActive()`.
+
+```java
+@TeleOp(name = "Basic: Linear OpMode", group = "Linear OpMode")
+public class BasicOpMode_Linear extends LinearOpMode {
+
+    private DcMotor leftDrive  = null;
+    private DcMotor rightDrive = null;
+
+    @Override
+    public void runOpMode() {
+        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
+
+        waitForStart();
+
+        while (opModeIsActive()) {
+            double drive = -gamepad1.left_stick_y;
+            double turn  =  gamepad1.right_stick_x;
+            leftDrive.setPower(Range.clip(drive + turn, -1.0, 1.0));
+            rightDrive.setPower(Range.clip(drive - turn, -1.0, 1.0));
+
+            telemetry.addData("Drive", drive);
+            telemetry.update();
+        }
+    }
+}
+```
+
+### Methods
+
+<ResponseField name="runOpMode()" type="void" required>
+  Abstract entry point. Override this method to implement all robot logic. Called once after the user presses **INIT** on the Driver Station; your code runs until it returns or `terminateOpModeNow()` is called.
+</ResponseField>
+
+<ResponseField name="waitForStart()" type="void">
+  Blocks the current thread until the Driver Station **START** button is pressed. Call this after all initialization is complete. Any code before this call runs during the init phase; any code after runs during the active phase.
+
+  ```java
+  waitForStart();
+  // Robot is now active — safe to drive motors
+  ```
+</ResponseField>
+
+<ResponseField name="opModeIsActive()" type="boolean">
+  Returns `true` while the OpMode is running (after `waitForStart()` returns and before the OpMode is stopped). Use as the condition in your main `while` loop.
+
+  ```java
+  while (opModeIsActive()) {
+      // teleop or auto loop body
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="opModeInInit()" type="boolean">
+  Returns `true` during the init phase, i.e. after **INIT** is pressed but before **START**. Use this to run an init loop, for example to display camera previews or poll for sensor readings before the match starts.
+
+  ```java
+  while (opModeInInit()) {
+      telemetry.addData("Heading", imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES));
+      telemetry.update();
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="terminateOpModeNow()" type="void">
+  Immediately requests termination of the OpMode from within the OpMode itself. Equivalent to the Driver Station pressing **STOP**. Useful for aborting on a fatal sensor error or after a timed autonomous sequence completes.
+
+  ```java
+  if (fatalError) {
+      terminateOpModeNow();
+  }
+  ```
+</ResponseField>
+
+---
+
+## OpMode (Iterative)
+
+`OpMode` is the base class for **iterative** OpModes. The SDK calls your overridden lifecycle methods on a dedicated thread at regular intervals. You do not control the loop timing directly.
+
+<Warning>
+As of SDK 8.2, iterative OpModes **cannot manipulate actuators inside `stop()`**. Any attempt to do so is silently ignored and logged with `CANCELLED_FOR_SAFETY`.
+</Warning>
+
+```java
+@TeleOp(name = "Iterative TeleOp", group = "TeleOp")
+public class IterativeTeleOp extends OpMode {
+
+    private DcMotor leftDrive;
+
+    @Override
+    public void init() {
+        leftDrive = hardwareMap.get(DcMotor.class, "left_drive");
+        telemetry.addData("Status", "Initialized");
+    }
+
+    @Override
+    public void loop() {
+        leftDrive.setPower(-gamepad1.left_stick_y);
+        telemetry.addData("Power", leftDrive.getPower());
+        telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        // Do NOT command actuators here
+    }
+}
+```
+
+### Lifecycle Methods
+
+<ResponseField name="init()" type="void">
+  Called **once** when the user presses **INIT**. Retrieve all hardware devices from `hardwareMap` here. This method has no time limit (since SDK 8.1).
+</ResponseField>
+
+<ResponseField name="init_loop()" type="void">
+  Called **repeatedly** between **INIT** and **START**. Useful for displaying live sensor data or waiting for a subsystem to be ready. Has no time limit.
+</ResponseField>
+
+<ResponseField name="start()" type="void">
+  Called **once** when the user presses **START** (just before the first `loop()` call). Use to record the start time or arm mechanisms.
+</ResponseField>
+
+<ResponseField name="loop()" type="void">
+  Called **repeatedly** during the active (run) phase. This is the primary place to read gamepad inputs and command actuators. Has no time limit since SDK 8.1.
+</ResponseField>
+
+<ResponseField name="stop()" type="void">
+  Called **once** when the OpMode is stopped (driver presses **STOP** or time expires). Has a **1-second** hard time limit. Actuator commands issued here are ignored.
+</ResponseField>
+
+<ResponseField name="requestOpModeStop()" type="void">
+  Requests the OpMode to stop from within the OpMode. Equivalent to `terminateOpModeNow()` on `LinearOpMode`. The stop occurs at the end of the current `loop()` iteration.
+
+  ```java
+  @Override
+  public void loop() {
+      if (gamepad1.back) {
+          requestOpModeStop();
+      }
+  }
+  ```
+</ResponseField>
+
+---
+
+## Available Fields
+
+These fields are inherited by both `LinearOpMode` and `OpMode`.
+
+<ResponseField name="hardwareMap" type="HardwareMap">
+  The `HardwareMap` instance for this OpMode. Use it to retrieve configured hardware devices by class and name. Always access hardware during `init()` / `runOpMode()` init phase — never on-demand during the run loop.
+
+  ```java
+  DcMotor motor = hardwareMap.get(DcMotor.class, "left_drive");
+  ```
+</ResponseField>
+
+<ResponseField name="telemetry" type="Telemetry">
+  The `Telemetry` instance used to display data on the Driver Station. Call `telemetry.update()` at the end of each loop iteration to transmit buffered data.
+</ResponseField>
+
+<ResponseField name="gamepad1" type="Gamepad">
+  Gamepad bound to driver position 1 (Start + A). Axes range from -1.0 to 1.0; buttons are booleans. As of SDK 11.1, triggers also support boolean access and edge detection.
+</ResponseField>
+
+<ResponseField name="gamepad2" type="Gamepad">
+  Gamepad bound to driver position 2 (Start + B). Same interface as `gamepad1`.
+</ResponseField>
+
+<ResponseField name="time" type="double">
+  Elapsed time in seconds since the OpMode started (i.e. since **START** was pressed). Equivalent to reading a `ElapsedTime` timer reset at start.
+</ResponseField>
+
+<ResponseField name="msStuckDetectStop" type="int">
+  **Deprecated.** Previously used to configure the stuck-detection timeout for `stop()`. The `stop()` timeout is now hardcoded to 1 second (since SDK 8.1) and this field has no effect.
+</ResponseField>
+
+<ResponseField name="blackboard" type="Blackboard">
+  Shared key-value store that persists between OpMode runs within the same robot session (but is cleared on robot restart). Use it to pass state from an Autonomous OpMode to a TeleOp OpMode, for example to preserve heading.
+
+  <Note>Added in SDK 10.3. See the `ConceptBlackboard` sample for usage.</Note>
+
+  ```java
+  // In Autonomous
+  blackboard.put("heading", imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES));
+
+  // In TeleOp (same session)
+  double savedHeading = (double) blackboard.get("heading");
+  ```
+</ResponseField>
+
+---
+
+## Annotations
+
+Annotations appear directly above the class declaration and control how the OpMode is registered with the Driver Station.
+
+<ResponseField name="@TeleOp(name, group)" type="annotation">
+  Registers the OpMode as a TeleOp program. Both parameters are optional strings.
+
+  <Expandable title="Parameters">
+    <ResponseField name="name" type="String">
+      Display name shown on the Driver Station menu. Defaults to the class name if omitted.
+    </ResponseField>
+    <ResponseField name="group" type="String">
+      Groups related OpModes together in the menu. Defaults to empty string.
+    </ResponseField>
+  </Expandable>
+
+  ```java
+  @TeleOp(name = "Tank Drive", group = "Competition")
+  public class TankDrive extends LinearOpMode { ... }
+  ```
+</ResponseField>
+
+<ResponseField name="@Autonomous(name, group)" type="annotation">
+  Registers the OpMode as an Autonomous program. Appears in the Autonomous tab on the Driver Station.
+
+  <Expandable title="Parameters">
+    <ResponseField name="name" type="String">
+      Display name on the Driver Station menu.
+    </ResponseField>
+    <ResponseField name="group" type="String">
+      Group label for organizing related autonomous routines.
+    </ResponseField>
+  </Expandable>
+
+  ```java
+  @Autonomous(name = "Red Alliance - Park", group = "Competition")
+  public class RedAutoPark extends LinearOpMode { ... }
+  ```
+</ResponseField>
+
+<ResponseField name="@Disabled" type="annotation">
+  Hides the OpMode from the Driver Station menu entirely. Apply this to sample or work-in-progress OpModes so they don't appear during competitions or testing sessions.
+
+  ```java
+  @TeleOp(name = "WIP: New Mechanism Test")
+  @Disabled
+  public class MechanismTest extends LinearOpMode { ... }
+  ```
+</ResponseField>
+
+---
+
+## Encoder-Based Autonomous Example
+
+The following pattern, drawn from `RobotAutoDriveByEncoder_Linear`, demonstrates structured use of `waitForStart()`, `opModeIsActive()`, and motor run modes:
+
+```java
+@Autonomous(name = "Robot: Auto Drive By Encoder", group = "Robot")
+public class RobotAutoDriveByEncoder_Linear extends LinearOpMode {
+
+    private DcMotor leftDrive;
+    private DcMotor rightDrive;
+    private ElapsedTime runtime = new ElapsedTime();
+
+    static final double COUNTS_PER_INCH = 360.0; // calibrate for your robot
+
+    @Override
+    public void runOpMode() {
+        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+        leftDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        rightDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        telemetry.addData("Status", "Ready");
+        telemetry.update();
+
+        waitForStart();
+
+        encoderDrive(0.6, 48, 48, 5.0);  // forward 48 inches
+        encoderDrive(0.5, 12, -12, 4.0); // turn right
+        encoderDrive(0.6, -24, -24, 4.0); // reverse 24 inches
+    }
+
+    private void encoderDrive(double speed, double leftInches,
+                               double rightInches, double timeoutS) {
+        if (!opModeIsActive()) return;
+
+        int leftTarget  = leftDrive.getCurrentPosition()  + (int)(leftInches  * COUNTS_PER_INCH);
+        int rightTarget = rightDrive.getCurrentPosition() + (int)(rightInches * COUNTS_PER_INCH);
+
+        leftDrive.setTargetPosition(leftTarget);
+        rightDrive.setTargetPosition(rightTarget);
+        leftDrive.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        rightDrive.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+
+        runtime.reset();
+        leftDrive.setPower(Math.abs(speed));
+        rightDrive.setPower(Math.abs(speed));
+
+        while (opModeIsActive() && runtime.seconds() < timeoutS
+                && (leftDrive.isBusy() && rightDrive.isBusy())) {
+            telemetry.addData("Target", "%d : %d", leftTarget, rightTarget);
+            telemetry.addData("Current", "%d : %d",
+                leftDrive.getCurrentPosition(), rightDrive.getCurrentPosition());
+            telemetry.update();
+        }
+
+        leftDrive.setPower(0);
+        rightDrive.setPower(0);
+        leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    }
+}
+```

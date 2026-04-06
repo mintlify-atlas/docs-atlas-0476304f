@@ -1,0 +1,183 @@
+---
+title: 'Sample OpModes'
+description: 'A reference for every sample OpMode included with the FTC SDK, with naming conventions and instructions for copying them into your project.'
+---
+
+The FTC SDK ships with a large library of sample OpModes covering basic drive control, sensors, vision, and individual concepts. They live in the `FtcRobotController` module and are intended to be copied into your `TeamCode` module and modified — not edited in place.
+
+**Samples path:**
+```
+FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/
+```
+
+<Warning>
+  Do not modify files inside the `samples` folder directly. Copy them to your TeamCode module first. Changes to the samples folder may be overwritten when the SDK is updated.
+</Warning>
+
+## Naming conventions
+
+Sample class names follow a structured prefix system that tells you exactly what each sample does before you open it.
+
+| Prefix | Purpose |
+|---|---|
+| `Basic` | Minimal skeleton showing the structure of a particular OpMode style. Bare-bones — no extra logic. |
+| `Sensor` | Shows how to read a specific sensor. Not intended to drive a robot. |
+| `Robot` | Assumes a simple two-motor (differential) or mecanum drive base. Usable as a baseline driving OpMode or for sensor/concept navigation demos. |
+| `Concept` | Demonstrates one specific function or programming concept. May not produce a drivable robot. |
+
+After the prefix, names follow these patterns:
+
+- **Sensor** samples: `Sensor` – Company – Type (e.g., `SensorREV2mDistance`, `SensorGoBildaPinpoint`)
+- **Robot** samples: `Robot` – Mode – Action – OpModeType (e.g., `RobotAutoDriveByEncoder_Linear`)
+- **Concept** samples: `Concept` – Topic – OpModeType (e.g., `ConceptMotorBulkRead`)
+
+## The `@Disabled` annotation
+
+Every sample begins with `@Disabled`. This hides the OpMode from the Driver Station's OpMode list so samples do not clutter your selection menu. When you copy a sample to TeamCode and are ready to use it, remove or comment out that line:
+
+```java
+// Remove or comment out this line to make the OpMode visible on the Driver Station:
+// @Disabled
+@TeleOp(name = "My OpMode", group = "TeleOp")
+public class MyOpMode extends LinearOpMode {
+    // ...
+}
+```
+
+## Copying a sample to TeamCode
+
+<Steps>
+  <Step title="Locate the sample in Android Studio">
+    In the **Project** panel (set to **Android** view), expand:
+    `FtcRobotController > java > org.firstinspires.ftc.robotcontroller > external > samples`
+  </Step>
+  <Step title="Copy the sample class">
+    Right-click the desired sample file and select **Copy**.
+  </Step>
+  <Step title="Navigate to TeamCode">
+    Expand: `TeamCode > java`
+  </Step>
+  <Step title="Paste into TeamCode">
+    Right-click on `org.firstinspires.ftc.teamcode` and select **Paste**. Android Studio prompts you for a new class name.
+  </Step>
+  <Step title="Choose a meaningful class name">
+    Enter a descriptive name starting with a capital letter (e.g., `AutoDriveToBasket`). Android Studio renames the class and file consistently.
+  </Step>
+  <Step title="Update annotations and remove @Disabled">
+    Change the `name` field in `@TeleOp` or `@Autonomous` to something meaningful, and delete the `@Disabled` line.
+  </Step>
+</Steps>
+
+<Note>
+  Some samples have companion files. For example, `ConceptExternalHardwareClass.java` depends on `RobotHardware.java` — both must be copied together and kept in the same package.
+</Note>
+
+## Sample reference
+
+### Basic samples
+
+Bare-bones OpMode skeletons. Start here if you are learning the OpMode structure.
+
+| Class | OpMode type | Description |
+|---|---|---|
+| `BasicOpMode_Linear` | TeleOp | Minimal linear OpMode with a two-motor tank/POV drive |
+| `BasicOpMode_Iterative` | TeleOp | Minimal iterative OpMode showing `init()` and `loop()` |
+| `BasicOmniOpMode_Linear` | TeleOp | Linear OpMode skeleton for a four-motor mecanum/omni drive |
+
+### Drive samples
+
+Ready-to-use drive OpModes for differential and mecanum bases.
+
+| Class | Mode | Description |
+|---|---|---|
+| `RobotAutoDriveByTime_Linear` | Autonomous | Drives for a fixed time in each direction |
+| `RobotAutoDriveByEncoder_Linear` | Autonomous | Drives precise distances using encoder counts |
+| `RobotAutoDriveByGyro_Linear` | Autonomous | Encoder-based drive with gyro heading correction (uses universal IMU interface) |
+| `RobotAutoDriveToLine_Linear` | Autonomous | Drives until a floor line is detected by a color sensor |
+| `RobotAutoDriveToAprilTagOmni` | Autonomous | Drives to a specific AprilTag using an omni-wheel base |
+| `RobotAutoDriveToAprilTagTank` | Autonomous | Drives to a specific AprilTag using a tank drive base |
+| `RobotTeleopTank_Iterative` | TeleOp | Classic tank-drive teleop (iterative style) |
+| `RobotTeleopPOV_Linear` | TeleOp | POV (arcade) drive with arm and servo control |
+| `RobotTeleopMecanumFieldRelativeDrive` | TeleOp | Field-relative mecanum drive using IMU heading |
+
+### Vision samples
+
+AprilTag detection, pose estimation, and color-based vision.
+
+| Class | Description |
+|---|---|
+| `ConceptAprilTag` | Detects and displays all visible AprilTags with pose data |
+| `ConceptAprilTagEasy` | Simplified AprilTag detection example |
+| `ConceptAprilTagLocalization` | Uses AprilTag pose to estimate the robot's field position |
+| `ConceptAprilTagMultiPortal` | Runs two vision portals (two cameras) simultaneously |
+| `ConceptAprilTagOptimizeExposure` | Adjusts webcam exposure for optimal AprilTag detection |
+| `ConceptAprilTagSwitchableCameras` | Switches between two cameras in a single VisionPortal |
+| `ConceptVisionColorLocator_Rectangle` | Detects color blobs; reports bounding rectangle |
+| `ConceptVisionColorLocator_Circle` | Detects color blobs; reports best-fit circle |
+| `ConceptVisionColorSensor` | Uses a camera region as a long-range color sensor |
+
+### Sensor samples
+
+Reading and displaying sensor values.
+
+| Class | Sensor |
+|---|---|
+| `SensorIMUOrthogonal` | Universal IMU (hub mounted orthogonally) |
+| `SensorIMUNonOrthogonal` | Universal IMU (arbitrary hub orientation) |
+| `SensorAndyMarkIMUOrthogonal` | AndyMark IMU (orthogonal mount) |
+| `SensorAndyMarkIMUNonOrthogonal` | AndyMark IMU (non-orthogonal mount) |
+| `SensorAndyMarkTOF` | AndyMark time-of-flight distance sensor |
+| `SensorBNO055IMU` | Legacy BNO055 IMU |
+| `SensorColor` | REV color sensor |
+| `SensorMRColor` | Modern Robotics color sensor |
+| `SensorREV2mDistance` | REV 2-meter distance sensor |
+| `SensorGoBildaPinpoint` | goBILDA Pinpoint odometry computer |
+| `SensorLimelight3A` | Limelight 3A vision coprocessor |
+| `SensorHuskyLens` | DFRobot HuskyLens vision sensor |
+| `SensorSparkFunOTOS` | SparkFun Optical Tracking Odometry Sensor |
+| `SensorOctoQuad` | OctoQuad encoder/pulse-width module |
+| `SensorOctoQuadAdv` | OctoQuad with advanced configuration |
+| `SensorOctoQuadLocalization` | Odometry using OctoQuad for localization |
+| `SensorKLNavxMicro` | Kauai Labs navX-Micro IMU |
+| `SensorDigitalTouch` | Digital touch/limit sensor |
+| `SensorTouch` | Touch sensor via `TouchSensor` interface |
+| `SensorMRGyro` | Modern Robotics gyro sensor |
+| `SensorMROpticalDistance` | Modern Robotics optical distance sensor |
+| `SensorMRRangeSensor` | Modern Robotics range sensor |
+
+### Concept samples
+
+Single-concept demonstrations. Each isolates one SDK feature.
+
+| Class | Concept demonstrated |
+|---|---|
+| `ConceptBlackboard` | Persist state between OpModes using `opMode.blackboard` |
+| `ConceptGamepadEdgeDetection` | Rising/falling edge detection on gamepad buttons and triggers |
+| `ConceptGamepadRumble` | Gamepad rumble feedback |
+| `ConceptGamepadTouchpad` | Reading the PS4/PS5 touchpad |
+| `ConceptMotorBulkRead` | Batch-read encoder/sensor data to reduce I2C overhead |
+| `ConceptTelemetry` | All telemetry features including `setNumDecimalPlaces` |
+| `ConceptRampMotorSpeed` | Smoothly ramp motor power up and down |
+| `ConceptScanServo` | Sweep a servo through its range |
+| `ConceptExploringIMUOrientation` | Interactive tool to find the correct IMU orientation constant |
+| `ConceptNullOp` | Minimal do-nothing OpMode (useful for testing) |
+| `ConceptRevLED` | Control a REV Digital Indicator LED |
+| `ConceptLEDStick` | Control a SparkFun QWIIC LED Stick |
+| `ConceptRevSPARKMini` | Control a REV SPARK Mini motor controller |
+| `ConceptSoundsASJava` | Play sounds from Android Studio–deployed code |
+| `ConceptSoundsOnBotJava` | Play sounds from OnBot Java |
+| `SampleRevBlinkinLedDriver` | Control a REV Blinkin LED driver |
+
+### External hardware class
+
+| Class | Description |
+|---|---|
+| `externalhardware/ConceptExternalHardwareClass` | OpMode that delegates all hardware access to `RobotHardware` |
+| `externalhardware/RobotHardware` | Companion hardware abstraction class; shared across multiple OpModes |
+
+### Utility samples
+
+| Class | Description |
+|---|---|
+| `UtilityCameraFrameCapture` | Capture raw camera frames for webcam calibration |
+| `UtilityOctoQuadConfigMenu` | Interactive menu to configure OctoQuad channel settings |

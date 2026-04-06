@@ -1,80 +1,153 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get your first OpMode running on a FIRST Tech Challenge robot."
 ---
 
-## Get started in three steps
+This guide walks you from a fresh machine to a running OpMode on your robot using Android Studio and the FTC Robot Controller SDK.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+- **Android Studio Ladybug (2024.2) or later** — earlier versions are not supported by SDK 11.1.0
+- An Android device (REV Control Hub or RC phone) connected via USB or on the same Wi-Fi Direct network
+- A configured robot hardware setup (motors named `left_drive` and `right_drive` for the example below)
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+## Steps
 
-### Step 2: Deploy your changes
+<Steps>
+  <Step title="Download the project">
+    Clone the repository or download the ZIP from the [Releases page](https://github.com/FIRST-Tech-Challenge/FtcRobotController/releases).
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    git clone https://github.com/FIRST-Tech-Challenge/FtcRobotController.git
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    See [Downloading the project](/setup/downloading-project) for all options, including prebuilt APKs.
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Import into Android Studio">
+    Open Android Studio and choose **File → Open** (or **Import project (Eclipse ADT, Gradle, etc.)** from the welcome screen). Select the root folder of the cloned or extracted project.
 
-### Step 3: Go live
+    Android Studio will sync the Gradle project and download the SDK dependencies from Maven Central. This may take a few minutes on first import.
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Copy a sample OpMode into TeamCode">
+    In the **Project** panel (set to **Android** view), expand:
 
-## Next steps
+    ```
+    FtcRobotController → java → org.firstinspires.ftc.robotcontroller → external → samples
+    ```
 
-Now that you have your docs running, explore these key features:
+    Right-click `BasicOpMode_Linear` and select **Copy**. Then expand:
 
-<CardGroup cols={2}>
+    ```
+    TeamCode → java → org.firstinspires.ftc.teamcode
+    ```
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    Right-click the `teamcode` package and select **Paste**. Give the class a meaningful name, for example `MyFirstOpMode`.
+  </Step>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+  <Step title="Enable the OpMode">
+    At the top of the copied class you will see two annotations:
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    ```java
+    @TeleOp(name="Basic: Linear OpMode", group="Linear OpMode")
+    @Disabled
+    ```
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    The `@Disabled` annotation prevents the OpMode from appearing on the Driver Station menu. Remove or comment out that line, and update the `name` field to something descriptive:
 
-</CardGroup>
+    ```java
+    @TeleOp(name="My First OpMode", group="TeleOp")
+    // @Disabled
+    ```
+  </Step>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+  <Step title="Build and deploy">
+    Connect your Robot Controller device via USB. Select it from the device dropdown in the Android Studio toolbar, then click **Run** (the green play button) or press **Shift+F10**.
+
+    Android Studio builds the APK and installs it on the device. The Robot Controller app restarts automatically.
+  </Step>
+
+  <Step title="Run the OpMode">
+    On the Driver Station, connect to the Robot Controller, select **My First OpMode** from the TeleOp list, press **Init**, then press **Start**. Use the left stick for forward/back and the right stick to turn.
+  </Step>
+</Steps>
+
+## Example: BasicOpMode\_Linear
+
+The sample copied in step 3 is a minimal linear OpMode that drives a two-wheeled robot in POV mode. Here is the complete source from the SDK:
+
+```java BasicOpMode_Linear.java
+package org.firstinspires.ftc.robotcontroller.external.samples;
+
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
+
+@TeleOp(name="Basic: Linear OpMode", group="Linear OpMode")
+@Disabled
+public class BasicOpMode_Linear extends LinearOpMode {
+
+    // Declare OpMode members.
+    private ElapsedTime runtime = new ElapsedTime();
+    private DcMotor leftDrive = null;
+    private DcMotor rightDrive = null;
+
+    @Override
+    public void runOpMode() {
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
+
+        // Initialize the hardware variables. Note that the strings used here as parameters
+        // to 'get' must correspond to the names assigned during the robot configuration
+        // step (using the FTC Robot Controller app on the phone).
+        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+        // To drive forward, most robots need the motor on one side to be reversed,
+        // because the axles point in opposite directions.
+        leftDrive.setDirection(DcMotor.Direction.REVERSE);
+        rightDrive.setDirection(DcMotor.Direction.FORWARD);
+
+        // Wait for the game to start (driver presses START)
+        waitForStart();
+        runtime.reset();
+
+        // run until the end of the match (driver presses STOP)
+        while (opModeIsActive()) {
+
+            double leftPower;
+            double rightPower;
+
+            // POV Mode uses left stick to go forward, and right stick to turn.
+            double drive = -gamepad1.left_stick_y;
+            double turn  =  gamepad1.right_stick_x;
+            leftPower    = Range.clip(drive + turn, -1.0, 1.0);
+            rightPower   = Range.clip(drive - turn, -1.0, 1.0);
+
+            // Send calculated power to wheels
+            leftDrive.setPower(leftPower);
+            rightDrive.setPower(rightPower);
+
+            // Show the elapsed game time and wheel power.
+            telemetry.addData("Status", "Run Time: " + runtime.toString());
+            telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftPower, rightPower);
+            telemetry.update();
+        }
+    }
+}
+```
+
+### Key points
+
+- `hardwareMap.get(DcMotor.class, "left_drive")` — retrieves the motor by the name set in the robot configuration file on the Robot Controller app. The string must match exactly.
+- `waitForStart()` — blocks until the Driver Station sends the start signal. All hardware initialization should happen before this call.
+- `opModeIsActive()` — returns `false` when the Driver Station sends a stop signal, cleanly ending the loop.
+- `@Disabled` — as long as this annotation is present the OpMode is invisible to the Driver Station. Remove it to make the OpMode selectable.
+
+<Tip>
+  Retrieve all hardware devices from `hardwareMap` during the init phase (before `waitForStart()`), not inside the run loop. Initializing I2C devices mid-run can cause brief hangs.
+</Tip>

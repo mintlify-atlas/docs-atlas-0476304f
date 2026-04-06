@@ -1,0 +1,154 @@
+---
+title: 'Blocks programming'
+description: 'Build robot OpModes visually using drag-and-drop blocks — no prior coding experience needed.'
+---
+
+Blocks is a visual, drag-and-drop programming environment built into the Robot Controller app. You assemble OpModes by connecting colored blocks in a browser — no software installation or coding background required. Blocks OpModes run as linear OpModes on the robot.
+
+<Note>
+  To program with Blocks, you only need a browser and a Wi-Fi connection to the Robot Controller. You do not need to download the FtcRobotController repository.
+</Note>
+
+## Accessing the Blocks editor
+
+<Steps>
+  <Step title="Connect to the Robot Controller">
+    Connect your device to the Robot Controller's Wi-Fi network.
+  </Step>
+  <Step title="Open Program and Manage">
+    Navigate to `http://192.168.49.1:8080` in a browser, then select **Program and Manage**.
+  </Step>
+  <Step title="Open or create a Blocks OpMode">
+    Click the **Blocks** tab. To create a new OpMode, click **Create New OpMode** and choose a name and base type (TeleOp or Autonomous). To edit an existing one, click its name in the list.
+  </Step>
+</Steps>
+
+## Toolbox categories
+
+The left-hand toolbox organizes blocks into categories:
+
+| Category | Contents |
+|---|---|
+| **Actuators** | DC motors, servos, CR servos, PWM controls |
+| **Sensors** | IMU, color, distance, touch, digital/analog channels |
+| **Vision** | VisionPortal, AprilTag, ColorBlobLocator, PredominantColor |
+| **Gamepad** | Joystick axes, buttons, edge detection, rumble, touchpad |
+| **Telemetry** | `addData`, `update`, decimal places, transmission interval |
+| **Utilities** | Math, text, lists, logic, loops, ElapsedTime, sounds |
+| **Other Devices** | LED drivers, Limelight 3A, REV SPARK Mini, OctoQuad |
+| **LinearOpMode** | `runOpMode`, `waitForStart`, `opModeIsActive`, `sleep` |
+
+<Tip>
+  The Vision category (directly above Utilities) was added in SDK 8.2. It contains all blocks for webcam-based processing including AprilTag detection and color blob locating.
+</Tip>
+
+## Exporting Java methods to Blocks
+
+Any Java method in your TeamCode or an external library can be made available as a Block by adding the `@ExportToBlocks` annotation:
+
+```java
+@ExportToBlocks(
+    comment = "Returns the distance to the nearest object in cm.",
+    tooltip = "Get distance reading",
+    parameterLabels = {"Sensor name"}
+)
+public static double getDistanceCm(String sensorName) {
+    // ...
+}
+```
+
+The annotation supports:
+- `comment` — description shown in the block's comment balloon (`\n` renders as a line break in the editor)
+- `tooltip` — text shown on hover
+- `parameterLabels` — custom labels for each parameter input
+- `parameterDefaultValues` — default values pre-filled in the block when it first appears
+
+For AprilTag libraries, use `@ExportAprilTagLibraryToBlocks` on a static method that returns an `AprilTagLibrary` to expose a custom tag library as a Block in the Vision toolbox.
+
+## Creating and saving a Blocks OpMode
+
+<Steps>
+  <Step title="Drag blocks from the toolbox">
+    Click a category on the left, then drag a block into the workspace. Snap blocks together to build your logic.
+  </Step>
+  <Step title="Add inline comments">
+    Right-click a block and select **Add Comment** to annotate it. Comment balloons support up to 140 characters and their positions are saved.
+  </Step>
+  <Step title="Save">
+    Click **Save OpMode**. The editor warns you if you try to leave with unsaved changes.
+  </Step>
+  <Step title="Download (optional)">
+    Use **Download OpMode** to save the `.blk` file locally as a backup.
+  </Step>
+</Steps>
+
+## Disabling an OpMode
+
+To prevent an OpMode from appearing on the Driver Station list without deleting it, check the **Disabled** option when creating the OpMode, or open the OpMode settings and enable the disabled flag. This is equivalent to the `@Disabled` annotation in Java.
+
+## Webcam calibration
+
+Blocks teams can perform webcam calibration to improve AprilTag pose accuracy:
+
+1. Use the `VisionPortal.saveNextFrameRaw` block (under **Vision/VisionPortal**) to capture a raw frame.
+2. Use `System.currentTimeMillis` (under **Utilities/Time**) to timestamp captures.
+3. The sample `UtilityCameraFrameCapture` demonstrates the full capture workflow.
+
+## Available sample Blocks OpModes
+
+The following sample Blocks OpModes ship with the SDK. They appear in the **Example OpMode** dropdown when creating a new Blocks OpMode.
+
+<AccordionGroup>
+  <Accordion title="Basic / drive samples">
+
+| Sample | Description |
+|---|---|
+| `BasicOmniOpMode` | Skeleton for a mecanum/omni-wheel TeleOp |
+| `RobotAutoDriveByTime` | Timed autonomous drive |
+| `RobotAutoDriveByEncoder` | Encoder-based autonomous drive |
+| `RobotAutoDriveByGyro` | Gyro-guided autonomous drive |
+| `RobotAutoDriveToAprilTagOmni` | Drive to an AprilTag with an omni drive base |
+| `RobotAutoDriveToAprilTagTank` | Drive to an AprilTag with a tank drive base |
+
+  </Accordion>
+  <Accordion title="Sensor samples">
+
+| Sample | Description |
+|---|---|
+| `SensorHubIMUOrthogonal` | IMU reading when REV Hub is mounted orthogonally |
+| `SensorHubIMUNonOrthogonal` | IMU reading for arbitrary hub orientation |
+| `SensorRev9AxisIMUOrthogonal` | REV 9-Axis IMU (orthogonal mount) |
+| `SensorRev9AxisIMUNonOrthogonal` | REV 9-Axis IMU (non-orthogonal mount) |
+| `SensorColor` | Color sensor reading |
+| `SensorOctoQuad` | OctoQuad encoder/pulse-width module |
+| `SensorTouch` | Touch sensor (digital) |
+
+  </Accordion>
+  <Accordion title="Vision samples">
+
+| Sample | Description |
+|---|---|
+| `ConceptAprilTag` | Basic AprilTag detection and pose |
+| `ConceptAprilTagOptimizeExposure` | Tune webcam exposure for better AprilTag detection |
+| `UtilityCameraFrameCapture` | Capture raw frames for webcam calibration |
+
+  </Accordion>
+  <Accordion title="Concept samples">
+
+| Sample | Description |
+|---|---|
+| `ConceptRevSPARKMini` | Control a REV SPARK Mini motor controller |
+
+  </Accordion>
+</AccordionGroup>
+
+## Limitations compared to Java
+
+- No debugger or breakpoints
+- No access to the full Java standard library
+- Complex algorithms (path planning, state machines) become unwieldy in blocks
+- Some SDK APIs are not exposed as blocks
+- File size limits apply to uploaded Blocks projects
+- Inline comments limited to 140 characters
+
+For teams outgrowing Blocks, the recommended migration path is: Blocks → OnBot Java → Android Studio.

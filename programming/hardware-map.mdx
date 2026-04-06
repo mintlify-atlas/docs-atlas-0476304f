@@ -1,0 +1,150 @@
+---
+title: "Hardware map"
+description: "Use hardwareMap to retrieve motors, servos, sensors, and other hardware devices by name from your robot's configuration."
+---
+
+`hardwareMap` is a field available in every OpMode. It maps the device names defined in your robot configuration to the actual hardware objects you use in code. Every motor, servo, sensor, and other peripheral you want to control must be retrieved from `hardwareMap` before you can use it.
+
+## How it works
+
+Your robot's configuration (created in the Driver Station or Robot Controller app) assigns a name to each hardware device. `hardwareMap.get()` looks up a device by that name and returns a typed object.
+
+```java
+DcMotor leftDrive = hardwareMap.get(DcMotor.class, "left_drive");
+```
+
+The first argument is the class of the device. The second argument is the exact name string from your robot configuration. The name is case-sensitive and must match character for character.
+
+## Retrieving devices
+
+### DcMotor
+
+```java
+DcMotor leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+DcMotor rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+DcMotor liftMotor  = hardwareMap.get(DcMotor.class, "lift");
+```
+
+### Servo
+
+```java
+Servo leftClaw  = hardwareMap.get(Servo.class, "left_hand");
+Servo rightClaw = hardwareMap.get(Servo.class, "right_hand");
+```
+
+### IMU
+
+```java
+IMU imu = hardwareMap.get(IMU.class, "imu");
+```
+
+### Other common types
+
+```java
+ColorSensor colorSensor = hardwareMap.get(ColorSensor.class, "color_sensor");
+DistanceSensor distance = hardwareMap.get(DistanceSensor.class, "front_distance");
+TouchSensor   touch     = hardwareMap.get(TouchSensor.class, "touch_front");
+VoltageSensor voltage   = hardwareMap.voltageSensor.iterator().next(); // no name needed
+```
+
+<Tip>If a device implements multiple interfaces (for example, `ColorSensor` and `DistanceSensor`), you can retrieve the same physical device under different types using different `hardwareMap.get()` calls, as long as both types appear in your configuration.</Tip>
+
+## Initialize in init(), not in loop()
+
+Always retrieve hardware devices during the init phase, not inside your run loop. `hardwareMap.get()` performs setup work each time it is called — calling it repeatedly in `loop()` wastes time and can cause issues.
+
+<CodeGroup>
+
+```java Correct — init phase
+@Override
+public void init() {
+    leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+    rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+    leftDrive.setDirection(DcMotor.Direction.REVERSE);
+    rightDrive.setDirection(DcMotor.Direction.FORWARD);
+}
+
+@Override
+public void loop() {
+    leftDrive.setPower(-gamepad1.left_stick_y);
+    rightDrive.setPower(-gamepad1.right_stick_y);
+}
+```
+
+```java Incorrect — inside loop
+@Override
+public void loop() {
+    // Don't do this — retrieves devices on every iteration
+    DcMotor left  = hardwareMap.get(DcMotor.class, "left_drive");
+    DcMotor right = hardwareMap.get(DcMotor.class, "right_drive");
+
+    left.setPower(-gamepad1.left_stick_y);
+    right.setPower(-gamepad1.right_stick_y);
+}
+```
+
+</CodeGroup>
+
+## Full example: hardware init in BasicOpMode\_Linear
+
+The following excerpt from `BasicOpMode_Linear.java` shows the canonical pattern: declare fields at the class level, retrieve them at the top of `runOpMode()`, configure directions, then call `waitForStart()`.
+
+```java
+public class BasicOpMode_Linear extends LinearOpMode {
+
+    // Declare OpMode members.
+    private ElapsedTime runtime = new ElapsedTime();
+    private DcMotor leftDrive  = null;
+    private DcMotor rightDrive = null;
+
+    @Override
+    public void runOpMode() {
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
+
+        // Initialize the hardware variables. Note that the strings used here as parameters
+        // to 'get' must correspond to the names assigned during the robot configuration
+        // step (using the FTC Robot Controller app on the phone).
+        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+
+        // To drive forward, most robots need the motor on one side to be reversed,
+        // because the axles point in opposite directions.
+        leftDrive.setDirection(DcMotor.Direction.REVERSE);
+        rightDrive.setDirection(DcMotor.Direction.FORWARD);
+
+        // Wait for the game to start (driver presses START)
+        waitForStart();
+        runtime.reset();
+
+        while (opModeIsActive()) {
+            double drive = -gamepad1.left_stick_y;
+            double turn  =  gamepad1.right_stick_x;
+            leftDrive.setPower(Range.clip(drive + turn, -1.0, 1.0));
+            rightDrive.setPower(Range.clip(drive - turn, -1.0, 1.0));
+
+            telemetry.addData("Status", "Run Time: " + runtime.toString());
+            telemetry.update();
+        }
+    }
+}
+```
+
+Source: `FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/BasicOpMode_Linear.java`
+
+## What happens when a name doesn't match
+
+If the device name you pass to `hardwareMap.get()` does not exist in the robot configuration, the SDK throws an exception and the OpMode stops immediately with an error message on the Driver Station. The message identifies the device type and the name that was not found.
+
+```
+Unable to find a hardware device with the name "left_drive"
+```
+
+Common causes:
+
+- Typo in the name string in your code (names are case-sensitive: `"Left_Drive"` ≠ `"left_drive"`).
+- The device was added to the code but not yet added to the robot configuration file.
+- The robot configuration was saved under a different name and is not the active configuration.
+
+<Warning>Always verify that the robot configuration is selected and active on the Driver Station before running an OpMode. An inactive or mismatched configuration is a frequent source of startup failures.</Warning>

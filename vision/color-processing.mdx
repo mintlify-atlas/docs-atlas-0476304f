@@ -1,0 +1,351 @@
+---
+title: "Color processing"
+description: "Locate colored objects in the camera frame with ColorBlobLocatorProcessor, or read the predominant color from a region with PredominantColorProcessor."
+---
+
+The SDK provides two camera-based color processors that attach to a [VisionPortal](/vision/vision-portal):
+
+<CardGroup cols={2}>
+  <Card title="ColorBlobLocatorProcessor" icon="shapes">
+    Finds all contiguous regions of a target color in the frame and returns them as a list of sortable, filterable blobs. Use this to locate colored game elements.
+  </Card>
+  <Card title="PredominantColorProcessor" icon="palette">
+    Analyzes a region of the frame and returns the closest matching color swatch. Use this as a long-range color sensor to identify object color at a distance.
+  </Card>
+</CardGroup>
+
+---
+
+## ColorBlobLocatorProcessor
+
+`ColorBlobLocatorProcessor` uses OpenCV to build a color mask over the frame, then extracts contiguous matching regions ("blobs"). Each blob exposes its contour, bounding rectangle, enclosing circle, area, density, arc length, and circularity.
+
+### Building the processor
+
+```java
+ColorBlobLocatorProcessor colorLocator = new ColorBlobLocatorProcessor.Builder()
+        .setTargetColorRange(ColorRange.ARTIFACT_PURPLE)   // target color
+        .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY)
+        .setRoi(ImageRegion.asUnityCenterCoordinates(-0.75, 0.75, 0.75, -0.75))
+        .setDrawContours(true)
+        .setBlurSize(5)
+        .build();
+```
+
+#### Target color range
+
+<Tabs>
+  <Tab title="Predefined colors">
+    ```java
+    .setTargetColorRange(ColorRange.BLUE)
+    .setTargetColorRange(ColorRange.RED)
+    .setTargetColorRange(ColorRange.YELLOW)
+    .setTargetColorRange(ColorRange.GREEN)
+
+    // DECODE (2025–2026) season game piece colors (SDK 11.0+)
+    .setTargetColorRange(ColorRange.ARTIFACT_GREEN)
+    .setTargetColorRange(ColorRange.ARTIFACT_PURPLE)
+    ```
+  </Tab>
+  <Tab title="Custom range">
+    ```java
+    // Define a custom YCrCb range
+    .setTargetColorRange(new ColorRange(
+            ColorSpace.YCrCb,
+            new Scalar( 32, 176,   0),   // lower bound
+            new Scalar(255, 255, 132)))   // upper bound
+    ```
+    You can also use `ColorSpace.RGB` or `ColorSpace.HSV` depending on which space is most stable for your lighting conditions.
+  </Tab>
+</Tabs>
+
+#### Region of interest (ROI)
+
+Restrict processing to a sub-region of the frame to improve performance and reduce false positives:
+
+```java
+// Entire frame
+.setRoi(ImageRegion.entireFrame())
+
+// 100×100 pixel region at the upper-left corner
+.setRoi(ImageRegion.asImageCoordinates(50, 50, 150, 150))
+
+// Center 75% of the frame (normalized ±1.0 coordinates)
+.setRoi(ImageRegion.asUnityCenterCoordinates(-0.75, 0.75, 0.75, -0.75))
+```
+
+#### Morphological operations
+
+Morphing cleans up the color mask before blob extraction. Order matters: use `OPENING` to eliminate noise, or `CLOSING` to fill holes in blob edges.
+
+```java
+// Eliminate noise (erode then dilate)
+.setErodeSize(3)
+.setDilateSize(3)
+.setMorphOperationType(ColorBlobLocatorProcessor.MorphOperationType.OPENING)
+
+// Fill holes in circular blobs (dilate then erode) — since SDK 11.0
+.setDilateSize(15)
+.setErodeSize(15)
+.setMorphOperationType(ColorBlobLocatorProcessor.MorphOperationType.CLOSING)
+```
+
+<Info>
+  The ability to specify morph operation order (`setMorphOperationType`) was added in SDK 11.0. In earlier versions, erode always ran before dilate.
+</Info>
+
+#### Other builder options
+
+| Method | Description |
+|---|---|
+| `setBlurSize(int pixels)` | Gaussian blur kernel size — smooths color transitions. Use odd values; even values are auto-incremented. |
+| `setContourMode(ContourMode)` | `EXTERNAL_ONLY` ignores inner contours (e.g., specular highlights); `ALL_FLATTENED_HIERARCHY` returns every contour. |
+| `setDrawContours(boolean)` | Overlay raw contours on the live preview. Useful for tuning but costs CPU. |
+| `setBoxFitColor(int)` | Color for the bounding-rectangle overlay. Pass `0` to disable. Enabled by default. |
+| `setEnclosingCircleColor(int)` | Color for the enclosing-circle overlay. Pass `0` to disable. |
+
+### Attaching to VisionPortal
+
+```java
+VisionPortal portal = new VisionPortal.Builder()
+        .addProcessor(colorLocator)
+        .setCameraResolution(new Size(320, 240))
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .build();
+```
+
+<Tip>
+  320×240 is sufficient for color blob detection and keeps frame rates high. Higher resolutions do not meaningfully improve blob quality.
+</Tip>
+
+### Reading blobs
+
+```java
+List<ColorBlobLocatorProcessor.Blob> blobs = colorLocator.getBlobs();
+```
+
+Blobs are sorted by contour area (descending) by default.
+
+#### Blob fields
+
+| Method | Description |
+|---|---|
+| `getBoxFit()` | `RotatedRect` — the smallest rotated rectangle enclosing the contour |
+| `getCircle()` | `Circle` — the smallest enclosing circle (use `getX()`, `getY()`, `getRadius()`) |
+| `getContourArea()` | Number of pixels inside the contour |
+| `getDensity()` | Ratio of contour area to convex hull area (0–1) |
+| `getAspectRatio()` | Long side / short side of `boxFit`. A square = 1.0 |
+| `getArcLength()` | Perimeter of the blob |
+| `getCircularity()` | `4π × area / perimeter²`. A perfect circle = 1.0. (SDK 10.3+) |
+
+### Filtering and sorting
+
+Use `ColorBlobLocatorProcessor.Util` to narrow down the blob list. Filters operate in-place on the list.
+
+```java
+// Keep only blobs between 50 and 20000 pixels in contour area
+ColorBlobLocatorProcessor.Util.filterByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA,
+        50, 20000, blobs);
+
+// Keep only blobs with circularity ≥ 0.6 (roughly circular)
+ColorBlobLocatorProcessor.Util.filterByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CIRCULARITY,
+        0.6, 1.0, blobs);
+
+// Sort remaining blobs largest-first
+ColorBlobLocatorProcessor.Util.sortByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA,
+        SortOrder.DESCENDING, blobs);
+```
+
+Available `BlobCriteria` values:
+
+| Criteria | Filters/sorts by |
+|---|---|
+| `BY_CONTOUR_AREA` | Pixel area of the blob |
+| `BY_DENSITY` | Fill ratio (area ÷ convex hull area) |
+| `BY_ASPECT_RATIO` | Long side ÷ short side of bounding box |
+| `BY_ARC_LENGTH` | Perimeter of the contour |
+| `BY_CIRCULARITY` | How close to a perfect circle (SDK 10.3+) |
+
+### Rectangle blob example
+
+From `ConceptVisionColorLocator_Rectangle.java`:
+
+```java
+ColorBlobLocatorProcessor colorLocator = new ColorBlobLocatorProcessor.Builder()
+        .setTargetColorRange(ColorRange.ARTIFACT_PURPLE)
+        .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY)
+        .setRoi(ImageRegion.asUnityCenterCoordinates(-0.75, 0.75, 0.75, -0.75))
+        .setDrawContours(true)
+        .setBlurSize(5)
+        .build();
+
+VisionPortal portal = new VisionPortal.Builder()
+        .addProcessor(colorLocator)
+        .setCameraResolution(new Size(320, 240))
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .build();
+
+// In your loop:
+List<ColorBlobLocatorProcessor.Blob> blobs = colorLocator.getBlobs();
+
+ColorBlobLocatorProcessor.Util.filterByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA,
+        50, 20000, blobs);
+
+for (ColorBlobLocatorProcessor.Blob b : blobs) {
+    RotatedRect boxFit = b.getBoxFit();
+    telemetry.addLine(String.format("(%3d,%3d) %5d %4.2f  %5.2f %3d %5.3f",
+            (int) boxFit.center.x, (int) boxFit.center.y,
+            b.getContourArea(), b.getDensity(),
+            b.getAspectRatio(), (int) b.getArcLength(), b.getCircularity()));
+}
+```
+
+### Circle blob example
+
+From `ConceptVisionColorLocator_Circle.java` — uses `CLOSING` morphology and circularity filtering:
+
+```java
+ColorBlobLocatorProcessor colorLocator = new ColorBlobLocatorProcessor.Builder()
+        .setTargetColorRange(ColorRange.ARTIFACT_PURPLE)
+        .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY)
+        .setRoi(ImageRegion.asUnityCenterCoordinates(-0.75, 0.75, 0.75, -0.75))
+        .setDrawContours(true)
+        .setBoxFitColor(0)                                    // disable rectangle
+        .setCircleFitColor(Color.rgb(255, 255, 0))           // draw yellow circle
+        .setBlurSize(5)
+        .setDilateSize(15)
+        .setErodeSize(15)
+        .setMorphOperationType(ColorBlobLocatorProcessor.MorphOperationType.CLOSING)
+        .build();
+
+// In your loop — filter for area and circularity:
+ColorBlobLocatorProcessor.Util.filterByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA,
+        50, 20000, blobs);
+
+ColorBlobLocatorProcessor.Util.filterByCriteria(
+        ColorBlobLocatorProcessor.BlobCriteria.BY_CIRCULARITY,
+        0.6, 1.0, blobs);
+
+for (ColorBlobLocatorProcessor.Blob b : blobs) {
+    Circle circleFit = b.getCircle();
+    telemetry.addLine(String.format("%5.3f      %3d     (%3d,%3d)",
+            b.getCircularity(),
+            (int) circleFit.getRadius(),
+            (int) circleFit.getX(),
+            (int) circleFit.getY()));
+}
+```
+
+---
+
+## PredominantColorProcessor
+
+`PredominantColorProcessor` acts as a long-range color sensor. It analyzes a region of the camera frame, clusters the pixels by color, and matches the dominant cluster to the nearest swatch from a list you provide.
+
+### Building the processor
+
+```java
+PredominantColorProcessor colorSensor = new PredominantColorProcessor.Builder()
+        .setRoi(ImageRegion.asUnityCenterCoordinates(-0.1, 0.1, 0.1, -0.1))
+        .setSwatches(
+                PredominantColorProcessor.Swatch.ARTIFACT_GREEN,
+                PredominantColorProcessor.Swatch.ARTIFACT_PURPLE,
+                PredominantColorProcessor.Swatch.RED,
+                PredominantColorProcessor.Swatch.BLUE,
+                PredominantColorProcessor.Swatch.YELLOW,
+                PredominantColorProcessor.Swatch.BLACK,
+                PredominantColorProcessor.Swatch.WHITE)
+        .build();
+```
+
+<Note>
+  Only swatches you include in `setSwatches()` are candidates for the match. If the true color is not in your list, the closest listed swatch is returned instead. Keep the list as small and precise as possible.
+</Note>
+
+Available swatches: `RED`, `ORANGE`, `YELLOW`, `GREEN`, `CYAN`, `BLUE`, `PURPLE`, `MAGENTA`, `BLACK`, `WHITE`, `ARTIFACT_GREEN` (SDK 11.0+), `ARTIFACT_PURPLE` (SDK 11.0+).
+
+### Reading the analysis
+
+```java
+PredominantColorProcessor.Result result = colorSensor.getAnalysis();
+```
+
+`getAnalysis()` returns a `Result` object with:
+
+| Field | Description |
+|---|---|
+| `closestSwatch` | The best-matching `Swatch` from your list |
+| `RGB` | `int[3]` — Red 0–255, Green 0–255, Blue 0–255 |
+| `HSV` | `int[3]` — Hue 0–180, Saturation 0–255, Value 0–255 |
+| `YCrCb` | `int[3]` — Luminance 0–255, Cr 0–255 (center 128), Cb 0–255 (center 128) |
+
+<Info>
+  The `RGB`, `HSV`, and `YCrCb` fields were added in SDK 10.3. In earlier versions only `closestSwatch` was available.
+</Info>
+
+### Color sensor example
+
+From `ConceptVisionColorSensor.java`:
+
+```java
+PredominantColorProcessor colorSensor = new PredominantColorProcessor.Builder()
+        .setRoi(ImageRegion.asUnityCenterCoordinates(-0.1, 0.1, 0.1, -0.1))
+        .setSwatches(
+                PredominantColorProcessor.Swatch.ARTIFACT_GREEN,
+                PredominantColorProcessor.Swatch.ARTIFACT_PURPLE,
+                PredominantColorProcessor.Swatch.RED,
+                PredominantColorProcessor.Swatch.BLUE,
+                PredominantColorProcessor.Swatch.YELLOW,
+                PredominantColorProcessor.Swatch.BLACK,
+                PredominantColorProcessor.Swatch.WHITE)
+        .build();
+
+VisionPortal portal = new VisionPortal.Builder()
+        .addProcessor(colorSensor)
+        .setCameraResolution(new Size(320, 240))
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .build();
+
+// In your loop:
+PredominantColorProcessor.Result result = colorSensor.getAnalysis();
+
+telemetry.addData("Best Match", result.closestSwatch);
+telemetry.addLine(String.format("RGB   (%3d, %3d, %3d)",
+        result.RGB[0], result.RGB[1], result.RGB[2]));
+telemetry.addLine(String.format("HSV   (%3d, %3d, %3d)",
+        result.HSV[0], result.HSV[1], result.HSV[2]));
+telemetry.addLine(String.format("YCrCb (%3d, %3d, %3d)",
+        result.YCrCb[0], result.YCrCb[1], result.YCrCb[2]));
+```
+
+You can branch on the swatch result directly:
+
+```java
+if (result.closestSwatch == PredominantColorProcessor.Swatch.ARTIFACT_GREEN) {
+    // ... handle green artifact
+} else if (result.closestSwatch == PredominantColorProcessor.Swatch.ARTIFACT_PURPLE) {
+    // ... handle purple artifact
+}
+```
+
+---
+
+## DECODE game colors (SDK 11.0+)
+
+The 2025–2026 DECODE season introduces two new predefined color constants available in both processors:
+
+| Constant | Where to use |
+|---|---|
+| `ColorRange.ARTIFACT_GREEN` | `ColorBlobLocatorProcessor.Builder.setTargetColorRange()` |
+| `ColorRange.ARTIFACT_PURPLE` | `ColorBlobLocatorProcessor.Builder.setTargetColorRange()` |
+| `PredominantColorProcessor.Swatch.ARTIFACT_GREEN` | `PredominantColorProcessor.Builder.setSwatches()` |
+| `PredominantColorProcessor.Swatch.ARTIFACT_PURPLE` | `PredominantColorProcessor.Builder.setSwatches()` |
+
+<Note>
+  These constants require SDK 11.0 or later. Using them on an older SDK will cause a compile error.
+</Note>

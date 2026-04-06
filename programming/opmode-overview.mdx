@@ -1,0 +1,94 @@
+---
+title: "OpMode overview"
+description: "An OpMode is the unit of robot control code in FTC. Learn the two OpMode types, their lifecycle, and when to use each."
+---
+
+An **OpMode** is a program that runs on the Robot Controller during an FTC match. Each OpMode represents one control program — either for the 30-second Autonomous period or the 2-minute TeleOp period. When a driver selects an OpMode on the Driver Station, the Robot Controller instantiates and executes it.
+
+## Two types of OpMode
+
+The SDK provides two base classes. You extend one of them when writing your own OpMode.
+
+| Type | Base class | Programming model |
+|---|---|---|
+| Linear | `LinearOpMode` | Sequential — code runs top to bottom in `runOpMode()` |
+| Iterative | `OpMode` | Event-driven — the SDK calls lifecycle methods repeatedly |
+
+<Tip>Most teams start with `LinearOpMode`. It maps naturally to how robots move: do this, then that, then stop. Switch to iterative when you need fine-grained control over each callback phase.</Tip>
+
+## Registering an OpMode
+
+You register an OpMode using either the `@TeleOp` or `@Autonomous` annotation on the class. The annotation tells the SDK which Driver Station menu to list it under and what name to display.
+
+```java
+@TeleOp(name = "Basic: Linear OpMode", group = "Linear OpMode")
+public class MyTeleOp extends LinearOpMode { ... }
+
+@Autonomous(name = "Auto: Drive by Time", group = "Autonomous")
+public class MyAuto extends LinearOpMode { ... }
+```
+
+Both annotations accept two optional parameters:
+
+| Parameter | Description |
+|---|---|
+| `name` | The string shown in the Driver Station OpMode list. Defaults to the class name if omitted. |
+| `group` | Groups related OpModes together in the list. OpModes with the same group appear adjacent. |
+
+## Hiding an OpMode with @Disabled
+
+Add `@Disabled` to any OpMode class to prevent it from appearing in the Driver Station menu. All sample OpModes shipped in the SDK include this annotation so they don't clutter the list on a freshly built app.
+
+```java
+@TeleOp(name = "Basic: Linear OpMode", group = "Linear OpMode")
+@Disabled  // remove this line to make the OpMode visible
+public class BasicOpMode_Linear extends LinearOpMode { ... }
+```
+
+Remove or comment out `@Disabled` when you're ready to use the OpMode on your robot.
+
+## OpMode lifecycle
+
+Regardless of type, every OpMode passes through the same sequence of phases driven by Driver Station button presses.
+
+<Steps>
+  <Step title="Init">
+    The driver presses **INIT**. The Robot Controller instantiates the OpMode and calls the init phase. Use this phase to retrieve hardware devices from the hardware map and set initial motor directions and positions.
+  </Step>
+  <Step title="Init loop">
+    After init completes, the system enters a repeating init loop until the driver presses **START**. Use this phase to display status on the Driver Station (e.g., waiting for a camera to warm up) or to poll sensors for calibration.
+  </Step>
+  <Step title="Start">
+    The driver presses **START**. A one-time start callback fires. Reset timers and any state you tracked during init here.
+  </Step>
+  <Step title="Run">
+    The main running phase. In a linear OpMode this is your `runOpMode()` method after `waitForStart()`. In an iterative OpMode the SDK calls `loop()` repeatedly. This is where all driving, sensor reading, and actuator control happens.
+  </Step>
+  <Step title="Stop">
+    The driver presses **STOP**, or the match timer expires. The SDK calls a one-time stop callback, then tears down the OpMode. Motors are zeroed automatically after the OpMode ends.
+  </Step>
+</Steps>
+
+### How the lifecycle maps to each type
+
+| Phase | `LinearOpMode` | Iterative `OpMode` |
+|---|---|---|
+| Init | Code before `waitForStart()` | `init()` |
+| Init loop | `while (opModeInInit()) { ... }` | `init_loop()` |
+| Start | (waitForStart() returns) | `start()` |
+| Run | `while (opModeIsActive()) { ... }` | `loop()` (called repeatedly) |
+| Stop | Code after the run loop exits | `stop()` |
+
+## Choosing between linear and iterative
+
+**Use `LinearOpMode` when:**
+- You're writing an Autonomous routine that follows a fixed sequence of actions.
+- You want to use `sleep()` or encoder-based "drive until done" patterns that block execution.
+- You're newer to FTC programming — sequential code is easier to reason about.
+
+**Use iterative `OpMode` when:**
+- You prefer an explicit separation between init, running, and stop phases.
+- You want maximum control over what runs during each callback without managing `while` loops manually.
+- You're building a state machine where each `loop()` call advances the state.
+
+<Note>Both types are equally capable for TeleOp. The choice is a matter of code organization preference.</Note>

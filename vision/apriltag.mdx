@@ -1,0 +1,278 @@
+---
+title: "AprilTag detection"
+description: "Detect AprilTags with AprilTagProcessor to get precise 3D pose data relative to the camera or the field."
+---
+
+`AprilTagProcessor` detects AprilTag fiducial markers in the camera frame and returns 3D pose information — either relative to the camera (`ftcPose`) or relative to the field origin (`robotPose` when camera pose is configured).
+
+## Setup
+
+<Steps>
+  <Step title="Build the processor">
+    ```java
+    AprilTagProcessor aprilTag = new AprilTagProcessor.Builder()
+            // Optional: visualisation overlays
+            //.setDrawAxes(true)
+            //.setDrawCubeProjection(true)
+            //.setDrawTagOutline(true)
+
+            // Optional: use current season's tag library (default)
+            //.setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+
+            // Optional: output units
+            //.setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+
+            // Optional: suppress calibration warnings when no lens data is available
+            //.setSuppressCalibrationWarnings(true)
+            .build();
+    ```
+  </Step>
+
+  <Step title="Attach to a VisionPortal">
+    ```java
+    VisionPortal visionPortal = new VisionPortal.Builder()
+            .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+            .addProcessor(aprilTag)
+            .build();
+    ```
+  </Step>
+
+  <Step title="Read detections in your loop">
+    ```java
+    List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+    for (AprilTagDetection detection : currentDetections) {
+        if (detection.metadata != null) {
+            telemetry.addLine(String.format("ID %d  %s", detection.id, detection.metadata.name));
+        }
+    }
+    ```
+  </Step>
+</Steps>
+
+## Tag library
+
+By default `AprilTagProcessor` loads `AprilTagGameDatabase.getCurrentGameTagLibrary()`, which contains the tags for the **DECODE (2025–2026)** season. Tags in the library carry `metadata` (name, field position, size); tags not in the library are still detected but `detection.metadata` will be `null`.
+
+```java
+// Explicitly load the current season's library
+aprilTag = new AprilTagProcessor.Builder()
+        .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+        .build();
+```
+
+<Info>
+  Always check `detection.metadata != null` before reading metadata fields. Tags outside the library are detected but cannot provide pose information.
+</Info>
+
+## AprilTagDetection fields
+
+Each `AprilTagDetection` returned by `aprilTag.getDetections()` contains:
+
+<AccordionGroup>
+  <Accordion title="id and metadata">
+    | Field | Type | Description |
+    |---|---|---|
+    | `id` | `int` | Tag ID number |
+    | `metadata` | `AprilTagMetadata` | `null` if the tag is not in the library |
+    | `metadata.name` | `String` | Human-readable tag name |
+    | `metadata.fieldPosition` | `VectorF` | Tag center position in field coordinates (inches) |
+    | `metadata.distanceUnit` | `DistanceUnit` | Unit used for position values |
+    | `center` | `Point` | Pixel coordinates of the tag center in the image |
+  </Accordion>
+
+  <Accordion title="ftcPose — camera-relative pose">
+    `ftcPose` gives the tag's position and orientation **relative to the camera**. Units default to inches and degrees.
+
+    | Field | Description |
+    |---|---|
+    | `range` | Straight-line distance from camera to tag center |
+    | `bearing` | Left/right angle to the tag (positive = tag is to the left) |
+    | `elevation` | Up/down angle to the tag (positive = tag is above) |
+    | `x` | Lateral offset — positive is to the right |
+    | `y` | Forward distance to the tag |
+    | `z` | Vertical offset — positive is upward |
+    | `yaw` | Tag rotation about the vertical axis |
+    | `pitch` | Tag rotation about the lateral axis |
+    | `roll` | Tag rotation about the forward axis |
+
+    ```java
+    telemetry.addLine(String.format("XYZ  %6.1f %6.1f %6.1f  (inch)",
+            detection.ftcPose.x, detection.ftcPose.y, detection.ftcPose.z));
+    telemetry.addLine(String.format("PRY  %6.1f %6.1f %6.1f  (deg)",
+            detection.ftcPose.pitch, detection.ftcPose.roll, detection.ftcPose.yaw));
+    telemetry.addLine(String.format("RBE  %6.1f %6.1f %6.1f  (inch, deg, deg)",
+            detection.ftcPose.range, detection.ftcPose.bearing, detection.ftcPose.elevation));
+    ```
+  </Accordion>
+
+  <Accordion title="robotPose — field-relative pose">
+    `robotPose` gives the **robot's** position and orientation on the field. It is only populated when `.setCameraPose()` has been called on the builder so the SDK knows where the camera sits on the robot.
+
+    ```java
+    telemetry.addLine(String.format("XYZ  %6.1f %6.1f %6.1f  (inch)",
+            detection.robotPose.getPosition().x,
+            detection.robotPose.getPosition().y,
+            detection.robotPose.getPosition().z));
+    telemetry.addLine(String.format("PRY  %6.1f %6.1f %6.1f  (deg)",
+            detection.robotPose.getOrientation().getPitch(AngleUnit.DEGREES),
+            detection.robotPose.getOrientation().getRoll(AngleUnit.DEGREES),
+            detection.robotPose.getOrientation().getYaw(AngleUnit.DEGREES)));
+    ```
+  </Accordion>
+
+  <Accordion title="AprilTagPoseFtc vs AprilTagPoseRaw">
+    - **`ftcPose`** (`AprilTagPoseFtc`) — FTC-convention pose using range/bearing/elevation and XYZ in the robot frame. This is the recommended format for driving decisions.
+    - **`rawPose`** (`AprilTagPoseRaw`) — Raw OpenCV camera-frame pose (rotation matrix + translation vector). Use this only if you are doing your own coordinate transform math.
+  </Accordion>
+</AccordionGroup>
+
+## Detection example
+
+The following is drawn from `ConceptAprilTag.java`:
+
+```java
+private void initAprilTag() {
+    aprilTag = new AprilTagProcessor.Builder()
+            //.setDrawAxes(false)
+            //.setDrawCubeProjection(false)
+            //.setDrawTagOutline(true)
+            //.setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
+            //.setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+            //.setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+
+            // Camera calibration (fx, fy, cx, cy) — omit to use predefined calibration
+            //.setLensIntrinsics(578.272, 578.272, 402.145, 221.506)
+            .build();
+
+    VisionPortal.Builder builder = new VisionPortal.Builder();
+    if (USE_WEBCAM) {
+        builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
+    } else {
+        builder.setCamera(BuiltinCameraDirection.BACK);
+    }
+    builder.addProcessor(aprilTag);
+    visionPortal = builder.build();
+}
+
+private void telemetryAprilTag() {
+    List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+    telemetry.addData("# AprilTags Detected", currentDetections.size());
+
+    for (AprilTagDetection detection : currentDetections) {
+        if (detection.metadata != null) {
+            telemetry.addLine(String.format("\n==== (ID %d) %s",
+                    detection.id, detection.metadata.name));
+            telemetry.addLine(String.format("XYZ %6.1f %6.1f %6.1f  (inch)",
+                    detection.ftcPose.x, detection.ftcPose.y, detection.ftcPose.z));
+            telemetry.addLine(String.format("PRY %6.1f %6.1f %6.1f  (deg)",
+                    detection.ftcPose.pitch, detection.ftcPose.roll, detection.ftcPose.yaw));
+            telemetry.addLine(String.format("RBE %6.1f %6.1f %6.1f  (inch, deg, deg)",
+                    detection.ftcPose.range, detection.ftcPose.bearing, detection.ftcPose.elevation));
+        } else {
+            telemetry.addLine(String.format("\n==== (ID %d) Unknown", detection.id));
+            telemetry.addLine(String.format("Center %6.0f %6.0f   (pixels)",
+                    detection.center.x, detection.center.y));
+        }
+    }
+}
+```
+
+## Localization (field-relative position)
+
+To compute the robot's position on the field from AprilTag detections, provide the camera's location and orientation on the robot via `.setCameraPose()`. The SDK will then populate `detection.robotPose` for every known tag it sees.
+
+```java
+// Camera is mounted 5" left, 7" forward, 12" above the floor,
+// pointing horizontally forward (pitch = -90°).
+private Position cameraPosition = new Position(DistanceUnit.INCH, 0, 0, 0, 0);
+private YawPitchRollAngles cameraOrientation =
+        new YawPitchRollAngles(AngleUnit.DEGREES, 0, -90, 0, 0);
+
+aprilTag = new AprilTagProcessor.Builder()
+        .setCameraPose(cameraPosition, cameraOrientation)
+        .build();
+```
+
+Then in your loop:
+
+```java
+for (AprilTagDetection detection : aprilTag.getDetections()) {
+    if (detection.metadata != null &&
+            !detection.metadata.name.contains("Obelisk")) {
+        telemetry.addLine(String.format("Robot XYZ %6.1f %6.1f %6.1f  (inch)",
+                detection.robotPose.getPosition().x,
+                detection.robotPose.getPosition().y,
+                detection.robotPose.getPosition().z));
+        telemetry.addLine(String.format("Robot PRY %6.1f %6.1f %6.1f  (deg)",
+                detection.robotPose.getOrientation().getPitch(AngleUnit.DEGREES),
+                detection.robotPose.getOrientation().getRoll(AngleUnit.DEGREES),
+                detection.robotPose.getOrientation().getYaw(AngleUnit.DEGREES)));
+    }
+}
+```
+
+<Tip>
+  If multiple tags are visible, you can average the `robotPose` estimates from each to get a more robust position fix.
+</Tip>
+
+## Image decimation
+
+Decimation trades detection range for frame rate. The default is 3.
+
+```java
+// Change before or after building — can be adjusted on-the-fly during a match
+aprilTag.setDecimation(2);
+```
+
+| Decimation | Typical detection range | Typical frame rate |
+|---|---|---|
+| 1 | 10 ft (2" tag) | ~10 fps |
+| 2 | 6 ft (2" tag) | ~22 fps |
+| 3 (default) | 4 ft (2") / 10 ft (5") | ~30 fps |
+
+## Camera calibration
+
+Accurate pose estimation requires lens calibration parameters (focal lengths and principal point). If you do not supply them, the SDK loads a predefined calibration for known cameras.
+
+```java
+// fx, fy, cx, cy  — values for a Logitech C920 at 640x480
+aprilTag = new AprilTagProcessor.Builder()
+        .setLensIntrinsics(578.272, 578.272, 402.145, 221.506)
+        .build();
+```
+
+<Info>
+  Calibration parameters change with resolution. If you specify a custom resolution with `builder.setCameraResolution()`, ensure your intrinsics match that resolution.
+</Info>
+
+Use `.setSuppressCalibrationWarnings(true)` to silence the telemetry warning that appears when no calibration data is found for your camera:
+
+```java
+aprilTag = new AprilTagProcessor.Builder()
+        .setSuppressCalibrationWarnings(true)
+        .build();
+```
+
+## Driving to an AprilTag
+
+`RobotAutoDriveToAprilTagOmni` demonstrates closed-loop driving toward a tag using `ftcPose.range`, `ftcPose.bearing`, and `ftcPose.yaw` as the error signals:
+
+```java
+// Target: keep the tag centered, directly in front, at DESIRED_DISTANCE inches
+double rangeError   = desiredTag.ftcPose.range - DESIRED_DISTANCE;
+double headingError = desiredTag.ftcPose.bearing;
+double yawError     = desiredTag.ftcPose.yaw;
+
+drive  = Range.clip(rangeError   * SPEED_GAIN,  -MAX_AUTO_SPEED,  MAX_AUTO_SPEED);
+turn   = Range.clip(headingError * TURN_GAIN,   -MAX_AUTO_TURN,   MAX_AUTO_TURN);
+strafe = Range.clip(-yawError    * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
+```
+
+The sample also shows how to reduce motion blur by setting a low manual exposure before the match loop starts:
+
+```java
+// 6 ms exposure, gain 250 — good starting point for AprilTag driving
+setManualExposure(6, 250);
+```
+
+See [VisionPortal — camera controls](/vision/vision-portal#camera-controls-exposure-and-gain) for the full `setManualExposure` implementation.

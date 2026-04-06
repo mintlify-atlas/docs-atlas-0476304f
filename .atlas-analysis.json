@@ -1,0 +1,109 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "FTC Robot Controller SDK",
+  "projectDescription": "The official Android SDK and workspace for programming FIRST Tech Challenge competition robots using Java, OnBot Java, or Blocks.",
+  "theme": "palm",
+  "primaryColor": "#e91c22",
+  "lightColor": "#1d69b1",
+  "darkColor": "#bba7ac",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "setup/android-studio",
+              "setup/downloading-project"
+            ]
+          },
+          {
+            "group": "Programming Basics",
+            "pages": [
+              "programming/opmode-overview",
+              "programming/linear-opmode",
+              "programming/iterative-opmode",
+              "programming/hardware-map",
+              "programming/telemetry"
+            ]
+          },
+          {
+            "group": "Hardware & Sensors",
+            "pages": [
+              "hardware/motors-servos",
+              "hardware/sensors",
+              "hardware/imu",
+              "hardware/gamepads"
+            ]
+          },
+          {
+            "group": "Vision",
+            "pages": [
+              "vision/vision-portal",
+              "vision/apriltag",
+              "vision/color-processing"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/onbot-java",
+              "guides/blocks",
+              "guides/sample-opmodes",
+              "guides/teamcode-setup"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "API Reference",
+            "pages": [
+              "reference/opmode-api",
+              "reference/hardware-api",
+              "reference/vision-api"
+            ]
+          },
+          {
+            "group": "Release Notes",
+            "pages": [
+              "reference/changelog"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "LinearOpMode and iterative OpMode programming models",
+    "HardwareMap for device configuration and retrieval",
+    "VisionPortal with AprilTag detection and color processing",
+    "OnBot Java browser-based IDE",
+    "Blocks visual programming environment",
+    "Support for DC motors, servos, and a wide range of sensors",
+    "Universal IMU interface for orientation and navigation",
+    "Gamepad input with edge detection and rumble support",
+    "Sample OpModes covering autonomous and TeleOp scenarios"
+  ],
+  "publicApiSurface": [
+    "LinearOpMode.runOpMode()",
+    "OpMode.init() / loop() / start() / stop()",
+    "HardwareMap.get(Class, String)",
+    "DcMotor / DcMotorEx",
+    "Servo / CRServo",
+    "IMU (universal interface)",
+    "VisionPortal.Builder",
+    "AprilTagProcessor",
+    "ColorBlobLocatorProcessor",
+    "PredominantColorProcessor",
+    "Telemetry.addData()",
+    "Gamepad (gamepad1 / gamepad2)",
+    "ElapsedTime",
+    "@TeleOp / @Autonomous / @Disabled annotations"
+  ]
+}

@@ -1,0 +1,236 @@
+---
+title: "VisionPortal"
+description: "VisionPortal is the entry point for all vision processing in the FTC SDK. It manages camera sources, processor pipelines, and streaming to the Driver Station."
+---
+
+`VisionPortal` is the single gateway through which all camera-based processing flows in the SDK. You attach one or more vision processors to a portal, point it at a camera, and the SDK handles frame acquisition, processor dispatch, and live preview.
+
+## Building a VisionPortal
+
+All configuration is done through `VisionPortal.Builder`. Call `.build()` to start the portal.
+
+```java
+VisionPortal visionPortal = new VisionPortal.Builder()
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .addProcessor(aprilTag)
+        .build();
+```
+
+<Note>
+  Always call `visionPortal.close()` at the end of your OpMode to release camera resources.
+</Note>
+
+## Camera sources
+
+<Tabs>
+  <Tab title="Webcam">
+    ```java
+    builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
+    ```
+    Use the name that matches your robot configuration file.
+  </Tab>
+  <Tab title="Built-in phone camera">
+    ```java
+    // Back-facing camera
+    builder.setCamera(BuiltinCameraDirection.BACK);
+
+    // Front-facing camera
+    builder.setCamera(BuiltinCameraDirection.FRONT);
+    ```
+  </Tab>
+</Tabs>
+
+## Attaching processors
+
+Add one or more processors before calling `.build()`. Each processor receives every frame independently.
+
+```java
+VisionPortal visionPortal = new VisionPortal.Builder()
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .addProcessor(aprilTag)           // AprilTagProcessor
+        .addProcessor(colorLocator)       // ColorBlobLocatorProcessor
+        .build();
+```
+
+You can enable or disable individual processors at runtime without stopping the portal:
+
+```java
+visionPortal.setProcessorEnabled(aprilTag, false);  // pause AprilTag processing
+visionPortal.setProcessorEnabled(aprilTag, true);   // resume
+```
+
+## Builder options
+
+<AccordionGroup>
+  <Accordion title="Camera resolution">
+    ```java
+    builder.setCameraResolution(new Size(640, 480));
+    ```
+    Not all cameras support every resolution. Lower resolutions improve throughput. A 320×240 frame is sufficient for color-blob detection; 640×480 is a good default for AprilTags.
+  </Accordion>
+
+  <Accordion title="Live view (RC preview)">
+    ```java
+    builder.enableLiveView(true);   // show annotated preview on RC screen
+    ```
+    The live view displays processor annotations (tag outlines, blob rectangles) in real time on the Robot Controller. Disable it to reduce CPU load when you don't need it.
+
+    To send the stream to the Driver Station instead, see [Driver Station camera stream](#driver-station-camera-stream) below.
+  </Accordion>
+
+  <Accordion title="Stream format">
+    ```java
+    builder.setStreamFormat(VisionPortal.StreamFormat.MJPEG);  // default: YUY2
+    ```
+    `MJPEG` uses less bandwidth than `YUY2` when streaming to the Driver Station over Wi-Fi.
+  </Accordion>
+
+  <Accordion title="Auto-start streaming">
+    By default the portal starts streaming as soon as it is built. You can defer this:
+    ```java
+    builder.setAutoStartStreamOnBuild(false);
+    // ... later:
+    visionPortal.resumeStreaming();
+    ```
+  </Accordion>
+
+  <Accordion title="Stats overlay">
+    ```java
+    builder.setShowStatsOverlay(false);  // hide FPS / resolution overlay
+    ```
+  </Accordion>
+
+  <Accordion title="Auto-stop live view">
+    ```java
+    // true  → solid orange screen when no processors are enabled
+    // false → camera view without annotations (default)
+    builder.setAutoStopLiveView(false);
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Streaming lifecycle
+
+Save CPU cycles during periods when vision is not needed:
+
+```java
+// Stop streaming (no frames processed, camera stays open)
+visionPortal.stopStreaming();
+
+// Resume streaming
+visionPortal.resumeStreaming();
+
+// Release the camera entirely — call this when the OpMode ends
+visionPortal.close();
+```
+
+A common pattern is to bind these to gamepad buttons:
+
+```java
+if (gamepad1.dpad_down) {
+    visionPortal.stopStreaming();
+} else if (gamepad1.dpad_up) {
+    visionPortal.resumeStreaming();
+}
+```
+
+## Multiple portals
+
+When you need two cameras running simultaneously, use `VisionPortal.makeMultiPortalView()` to split the RC preview area, then pass each view ID to its respective portal.
+
+```java
+// Split the RC screen into two vertical panels
+int[] viewIds = VisionPortal.makeMultiPortalView(
+        2, VisionPortal.MultiPortalLayout.VERTICAL);
+
+int portal1ViewId = viewIds[0];
+int portal2ViewId = viewIds[1];
+
+// Create separate processors — one instance per portal
+AprilTagProcessor aprilTagProcessor1 = AprilTagProcessor.easyCreateWithDefaults();
+AprilTagProcessor aprilTagProcessor2 = AprilTagProcessor.easyCreateWithDefaults();
+
+// Build each portal, passing the corresponding view ID
+portal1 = new VisionPortal.Builder()
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+        .setLiveViewContainerId(portal1ViewId)
+        .addProcessor(aprilTagProcessor1)
+        .build();
+
+portal2 = new VisionPortal.Builder()
+        .setCamera(hardwareMap.get(WebcamName.class, "Webcam 2"))
+        .setLiveViewContainerId(portal2ViewId)
+        .addProcessor(aprilTagProcessor2)
+        .build();
+```
+
+<Tip>
+  Each portal requires its own processor instance. Do not share a single processor between two portals.
+</Tip>
+
+## Driver Station camera stream
+
+To send a portal's camera feed to the Driver Station's **Camera Stream** view (accessed via the three-dot menu), register the portal as the stream source:
+
+```java
+CameraStreamServer.getInstance().setSource(visionPortal);
+```
+
+This works with any active portal. If you have multiple portals you can switch which one streams to the DS by calling `setSource()` again.
+
+## Camera controls (exposure and gain)
+
+Manual exposure and gain are supported on USB webcams. You must wait for the camera to reach `STREAMING` state before applying controls.
+
+```java
+private void setManualExposure(int exposureMS, int gain) {
+    if (visionPortal == null) return;
+
+    // Wait until streaming
+    while (!isStopRequested() &&
+            visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+        sleep(20);
+    }
+
+    if (!isStopRequested()) {
+        ExposureControl exposureControl =
+                visionPortal.getCameraControl(ExposureControl.class);
+        if (exposureControl.getMode() != ExposureControl.Mode.Manual) {
+            exposureControl.setMode(ExposureControl.Mode.Manual);
+            sleep(50);
+        }
+        exposureControl.setExposure((long) exposureMS, TimeUnit.MILLISECONDS);
+        sleep(20);
+
+        GainControl gainControl = visionPortal.getCameraControl(GainControl.class);
+        gainControl.setGain(gain);
+        sleep(20);
+    }
+}
+```
+
+<Info>
+  Reducing exposure (e.g., to 6 ms) minimizes motion blur during fast robot movement, which significantly improves AprilTag detection reliability. See `RobotAutoDriveToAprilTagOmni` for a complete example.
+</Info>
+
+## SwitchableCamera
+
+`SwitchableCamera` lets you switch between two cameras on a single portal at runtime without rebuilding:
+
+```java
+SwitchableCamera switchableCamera = ClassFactory.getInstance()
+        .getCameraManager()
+        .nameForSwitchableCamera(webcam1, webcam2);
+
+visionPortal = new VisionPortal.Builder()
+        .setCamera(switchableCamera)
+        .addProcessor(aprilTag)
+        .build();
+
+// Switch the active camera
+switchableCamera.setActiveCamera(webcam2);
+```
+
+<Note>
+  Only one camera streams at a time with `SwitchableCamera`. This differs from the multi-portal pattern, which streams both cameras simultaneously.
+</Note>

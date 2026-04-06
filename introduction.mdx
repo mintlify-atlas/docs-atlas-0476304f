@@ -1,0 +1,54 @@
+---
+title: "Introduction"
+description: "An overview of the FTC Robot Controller SDK and how it powers competition robots."
+---
+
+The FTC Robot Controller SDK is an Android application that runs on a REV Control Hub or an Android-based Robot Controller phone to operate a FIRST Tech Challenge competition robot. You write OpModes—Java classes that define autonomous and driver-controlled behavior—which are compiled into the app and executed from the Driver Station.
+
+The current SDK version is **11.1.0**, targeting the **DECODE (2025–2026)** competition season.
+
+## How the SDK works
+
+The SDK establishes a Wi-Fi Direct connection between the Robot Controller device and the Driver Station device. When a match starts, the Driver Station sends a signal to the Robot Controller, which instantiates and runs the selected OpMode. The OpMode communicates with motors, servos, and sensors through the `hardwareMap` and reports values back via `telemetry`.
+
+## Three programming paths
+
+You can write robot code using any of three environments, depending on your team's experience level:
+
+| Path | Where you write code | Requires Android Studio |
+|---|---|---|
+| **Blocks** | Visual drag-and-drop editor in a browser, served by the Robot Controller | No |
+| **OnBot Java** | Text-based Java editor in a browser, served by the Robot Controller | No |
+| **Android Studio** | Full IDE on your computer with the complete SDK source | Yes |
+
+Blocks and OnBot Java require only a browser connected to the Robot Controller's Wi-Fi network. Android Studio gives you the full development experience: code completion, debugging, and access to the entire SDK source.
+
+<Note>
+  Even experienced Java programmers benefit from starting with the [FTC Blocks Tutorial](https://ftc-docs.firstinspires.org/programming_resources/blocks/Blocks-Tutorial.html) to understand the control system before moving to Android Studio.
+</Note>
+
+## Project structure
+
+The Android Studio project contains two modules:
+
+- **`FtcRobotController/`** — The SDK itself. Contains the core app, hardware drivers, and sample OpModes under `src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/`. You should not modify this module.
+- **`TeamCode/`** — Where your team's OpModes live. Copy samples from `FtcRobotController` into this module and modify them as needed.
+
+Both modules pull their dependencies from `build.dependencies.gradle`, which references the `org.firstinspires.ftc` Maven artifacts at version 11.1.0.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get your first OpMode running on a robot in minutes.
+  </Card>
+  <Card title="Android Studio setup" icon="wrench" href="/setup/android-studio">
+    Install and configure Android Studio for FTC development.
+  </Card>
+  <Card title="Downloading the project" icon="download" href="/setup/downloading-project">
+    Clone or download the SDK to your computer.
+  </Card>
+  <Card title="FTC Documentation" icon="book" href="https://ftc-docs.firstinspires.org/index.html">
+    Official FIRST Tech Challenge documentation and tutorials.
+  </Card>
+</CardGroup>

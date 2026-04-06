@@ -1,0 +1,232 @@
+---
+title: "Telemetry"
+description: "Send real-time data from your robot to the Driver Station display using the telemetry field available in all OpModes."
+---
+
+`telemetry` is a field available in every OpMode. It lets you send key-value data, plain text lines, and log messages from the Robot Controller to the Driver Station screen. Use telemetry to display sensor readings, motor powers, match timers, and any other runtime state you want to monitor.
+
+## Basic usage
+
+Build up a set of data items with `addData()` or `addLine()`, then call `update()` to transmit the current batch to the Driver Station. The display is replaced each time `update()` is called.
+
+```java
+telemetry.addData("Status", "Running");
+telemetry.addData("Left motor", "%.2f", leftPower);
+telemetry.addData("Right motor", "%.2f", rightPower);
+telemetry.update();
+```
+
+<Warning>Telemetry is not sent until you call `telemetry.update()`. If you forget `update()`, the Driver Station display will never refresh.</Warning>
+
+## addData()
+
+`addData(key, value)` adds a labeled data item to the current telemetry frame. The value can be any object, a format string with arguments, or a lazy `Func<T>` evaluated only when the data is actually transmitted.
+
+<CodeGroup>
+
+```java String value
+telemetry.addData("Status", "Initialized");
+```
+
+```java Numeric with format
+telemetry.addData("Loop time", "%.3f ms", loopTimeMs);
+telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftPower, rightPower);
+```
+
+```java Lazy evaluation with Func
+// Evaluated only when telemetry is transmitted — useful for expensive computations
+telemetry.addData("voltage", "%.1f volts", new Func<Double>() {
+    @Override public Double value() {
+        return getBatteryVoltage();
+    }
+});
+```
+
+</CodeGroup>
+
+## addLine()
+
+`addLine()` adds a plain text line to the display. You can chain `.addData()` calls on the returned `Item` to append labeled values on the same line, separated by the caption you specify.
+
+```java
+// A plain text line
+telemetry.addLine("Drive mode: POV");
+
+// Inline data on one line: "left joystick | x: 0.42  y: -0.85"
+telemetry.addLine("left joystick | ")
+        .addData("x", gamepad1.left_stick_x)
+        .addData("y", gamepad1.left_stick_y);
+
+telemetry.addLine("right joystick | ")
+        .addData("x", gamepad1.right_stick_x)
+        .addData("y", gamepad1.right_stick_y);
+```
+
+## update()
+
+Call `update()` once per loop iteration to transmit all pending `addData()` and `addLine()` entries to the Driver Station. Transmission is throttled by the transmission interval (250 ms by default), so calling `update()` more often than the interval has no additional effect.
+
+```java
+while (opModeIsActive()) {
+    // ... compute values ...
+    telemetry.addData("loop count", loopCount);
+    telemetry.addData("ms/loop", "%.3f ms", elapsedMs / loopCount);
+    telemetry.update(); // sends the batch above to Driver Station
+    loopCount++;
+}
+```
+
+<Tip>Call `update()` at the end of each loop body. Placing it anywhere else risks sending incomplete data.</Tip>
+
+## setMsTransmissionInterval()
+
+By default telemetry is throttled to one transmission every 250 milliseconds to avoid saturating the network link between the Robot Controller and Driver Station. You can lower the interval for faster updates, or raise it to reduce bandwidth usage.
+
+```java
+// Update the Driver Station display up to 10 times per second
+telemetry.setMsTransmissionInterval(100);
+
+// Slow updates to once per second (useful for infrequently changing values)
+telemetry.setMsTransmissionInterval(1000);
+```
+
+Read the current setting with `getMsTransmissionInterval()`:
+
+```java
+int intervalMs = telemetry.getMsTransmissionInterval(); // default: 250
+```
+
+## setNumDecimalPlaces()
+
+Control how many decimal places are used when formatting floating-point values that don't have an explicit format string.
+
+```java
+telemetry.setNumDecimalPlaces(3); // show 3 decimal places for unformatted floats
+
+telemetry.addData("heading", imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES));
+telemetry.update();
+// displays: "heading : 37.492"
+```
+
+<Note>This setting only affects values formatted by the default formatter. Values you format yourself with `"%.2f"` style strings are unaffected.</Note>
+
+## Telemetry log
+
+In addition to the live display, telemetry has a scrolling log for messages that should persist rather than be replaced on each `update()`. Use `telemetry.log().add()` to append a line.
+
+```java
+telemetry.log().setDisplayOrder(Telemetry.Log.DisplayOrder.OLDEST_FIRST);
+telemetry.log().setCapacity(6); // show up to 6 lines in the log
+
+// Somewhere in your loop:
+telemetry.log().add("Target reached at %.1f seconds", elapsed.seconds());
+```
+
+Log entries accumulate and scroll; they are not cleared by `update()`.
+
+## Full example: ConceptTelemetry
+
+The following is the complete `ConceptTelemetry.java` sample from the SDK. It demonstrates lazy evaluation with `Func<T>` for an expensive battery voltage read, joystick display with `addLine().addData()`, and the telemetry log for scrolling text.
+
+```java
+@TeleOp(name = "Concept: Telemetry", group = "Concept")
+@Disabled
+public class ConceptTelemetry extends LinearOpMode {
+
+    int poemLine = 0;
+    ElapsedTime poemElapsed = new ElapsedTime();
+
+    static final String[] poem = new String[] {
+        "Mary had a little lamb,",
+        "His fleece was white as snow,",
+        "And everywhere that Mary went,",
+        "The lamb was sure to go.",
+        // ...
+        ""
+    };
+
+    @Override public void runOpMode() {
+
+        ElapsedTime opmodeRunTime = new ElapsedTime();
+
+        // Show log entries oldest-first, keep 6 lines visible
+        telemetry.log().setDisplayOrder(Telemetry.Log.DisplayOrder.OLDEST_FIRST);
+        telemetry.log().setCapacity(6);
+        double sPoemInterval = 0.6;
+
+        // Display elapsed time while waiting for START
+        while (!isStarted()) {
+            telemetry.addData("time", "%.1f seconds", opmodeRunTime.seconds());
+            telemetry.update();
+            idle();
+        }
+
+        // Lazy evaluation: getBatteryVoltage() is only called when telemetry
+        // is actually transmitted (respects the transmission interval)
+        telemetry.addData("voltage", "%.1f volts", new Func<Double>() {
+            @Override public Double value() {
+                return getBatteryVoltage();
+            }
+        });
+
+        opmodeRunTime.reset();
+        int loopCount = 1;
+
+        while (opModeIsActive()) {
+
+            // Emit a line of poetry every 0.6 seconds into the log
+            if (poemElapsed.seconds() > sPoemInterval) {
+                telemetry.log().add(poem[poemLine]);
+                poemLine = (poemLine + 1) % poem.length;
+                poemElapsed.reset();
+            }
+
+            // Loop timing statistics
+            telemetry.addData("loop count", loopCount);
+            telemetry.addData("ms/loop", "%.3f ms", opmodeRunTime.milliseconds() / loopCount);
+
+            // Joystick values on inline lines
+            telemetry.addLine("left joystick | ")
+                    .addData("x", gamepad1.left_stick_x)
+                    .addData("y", gamepad1.left_stick_y);
+            telemetry.addLine("right joystick | ")
+                    .addData("x", gamepad1.right_stick_x)
+                    .addData("y", gamepad1.right_stick_y);
+
+            telemetry.update();
+            loopCount++;
+        }
+    }
+
+    // Returns the minimum voltage across all attached voltage sensors.
+    // Returns Infinity if no sensor is attached.
+    double getBatteryVoltage() {
+        double result = Double.POSITIVE_INFINITY;
+        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+            double voltage = sensor.getVoltage();
+            if (voltage > 0) {
+                result = Math.min(result, voltage);
+            }
+        }
+        return result;
+    }
+}
+```
+
+Source: `FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/ConceptTelemetry.java`
+
+## Quick reference
+
+| Method | Description |
+|---|---|
+| `telemetry.addData(key, value)` | Add a labeled key-value pair to the current frame |
+| `telemetry.addData(key, format, args...)` | Add a labeled pair with printf-style formatting |
+| `telemetry.addData(key, format, Func<T>)` | Add a pair evaluated lazily at transmission time |
+| `telemetry.addLine(text)` | Add a plain text line, returns an `Item` for chaining |
+| `telemetry.update()` | Transmit all pending items to the Driver Station |
+| `telemetry.setMsTransmissionInterval(ms)` | Set throttle interval (default 250 ms) |
+| `telemetry.getMsTransmissionInterval()` | Read the current throttle interval |
+| `telemetry.setNumDecimalPlaces(n)` | Set decimal precision for unformatted floats |
+| `telemetry.log().add(text)` | Append a persistent line to the scrolling log |
+| `telemetry.log().setCapacity(n)` | Set how many log lines are visible |
+| `telemetry.log().setDisplayOrder(order)` | Set log order (`OLDEST_FIRST` or `NEWEST_FIRST`) |

@@ -1,0 +1,215 @@
+---
+title: "SDK Changelog"
+description: "Release history for the FTC Robot Controller SDK, from version 9.0 to the current 11.1 release."
+---
+
+This page summarizes notable changes in each FTC Robot Controller SDK release. For the full changelog, see the [README on GitHub](https://github.com/FIRST-Tech-Challenge/FtcRobotController).
+
+<Note>
+The current season (2025–2026 DECODE) uses SDK **11.1**. Always update both the Robot Controller and Driver Station apps at the same time to avoid communication errors.
+</Note>
+
+---
+
+## Release History
+
+<Accordion title="Version 11.1 — Current (December 31, 2025)" defaultOpen>
+
+**Season:** DECODE (2025–2026)
+
+### Enhancements
+
+- Gamepad triggers now support boolean access and edge detection (in addition to the float value added in 10.3).
+- `GoBildaPinpointDriver` now supports Pinpoint v2 hardware functionality.
+- Adds webcam calibrations for goBILDA's USB camera.
+
+### Bug Fixes
+
+- Fixes a resolution-unit bug in `GoBildaPinpointDriver` ([#1654](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1654)).
+- Fixes Blocks editor displaying incorrect Java code for gamepad edge detection blocks ([#1628](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1628)).
+- Fixes a possible race condition on Driver Station startup when the device names don't match ([#1884](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1884)).
+- Fixes incorrect package paths in sample OpModes ([#1863](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1863)).
+- Fixes an OnBotJava issue where renaming a file from a lowercase-first name to an uppercase-first name would fail.
+
+</Accordion>
+
+<Accordion title="Version 11.0 (August 27, 2025)">
+
+**Season:** DECODE (2025–2026)
+
+### Enhancements
+
+- **OnBotJava Projects:** OnBotJava now supports the concept of a _project_ — a collection of related files. Selecting "Example Project" in the file type dropdown presents a list of projects; all related files appear together in the left pane. Simplifies multi-file examples like `ConceptExternalHardwareClass`.
+- **New Sensors:** Adds support for AndyMark Time-of-Flight, IMU, and Color sensors.
+- **Driver Station WiFi warning:** The Driver Station now indicates if WiFi is disabled on the device.
+- **Color Processing additions:**
+  - New DECODE colors `ARTIFACT_GREEN` and `ARTIFACT_PURPLE`.
+  - Configurable order of Erode/Dilate morphology pre-processing steps.
+  - `circleFit` preview shape as an alternative to `boxFit`.
+  - New sample `ConceptVisionColorLocator_Circle`.
+- **Driver Station play button:** The play button now shows a green background (indicating ready-to-run) when the DS and RC are connected with matching team numbers, a gamepad is attached, and the autonomous timer is enabled.
+- **AprilTag Library:** `getCurrentGameTagLibrary()` now returns DECODE tags. Localization samples exclude Obelisk tags.
+- **OctoQuad I2C driver updated** to support firmware v3.x, adding odometry localizer support (MK2 hardware) and absolute encoder tracking. Note: some driver APIs changed; minor updates to user code may be required.
+
+</Accordion>
+
+<Accordion title="Version 10.3 (June 25, 2025)">
+
+**Season:** INTO THE DEEP (2024–2025)
+
+<Warning>
+**Breaking Changes**
+
+- **`setGlobalErrorMsg()` behavior changed.** This SDK-internal method now defers error display until the robot is in a known safe state. Teams or third-party libraries using this method should migrate to another error-reporting mechanism.
+- **`Limelight3A.getLatestResult()`** now always returns an `LLResult` (never `null`). Check `result.isValid()` instead of checking for `null`.
+- **Omni drive samples** renamed motor configuration keys to `front_left_drive`, `front_right_drive`, `back_left_drive`, `back_right_drive`. Existing configurations using old names will break if samples are copied verbatim.
+</Warning>
+
+### Enhancements
+
+- **Improved OnBotJava** new-file workflow with easier sample selection and class creation.
+- **Gamepad edge detection** — named methods like `leftBumperWasPressed()`, `leftBumperWasReleased()`, `leftTriggerWasPressed()`, etc. See `ConceptGamepadEdgeDetection` sample.
+- **`blackboard` field** added to `OpMode` — a key-value store that persists between OpMode runs within the same robot session (cleared on robot restart). See `ConceptBlackboard` sample.
+- **`PredominantColorProcessor`** now returns the predominant color in RGB, HSV, and YCrCb color spaces.
+- **GoBilda Pinpoint odometry** support added (see `SensorGoBildaPinpoint` sample).
+- **`ColorBlobLocatorProcessor.Blob`** gains `getArcLength()` and `getCircularity()` methods, plus `BY_ARC_LENGTH` and `BY_CIRCULARITY` blob criteria.
+- **`filterByCriteria()` and `sortByCriteria()`** added to `ColorBlobLocatorProcessor.Util`; per-criteria filter/sort methods deprecated.
+- **Help page** added to the Robot Controller web interface with links to FTC documentation and forums.
+- **Self-inspection improvements:** lists both DS and RC names, reports team number mismatches.
+
+### Bug Fixes
+
+- Fixes servo range scaling to be independent of `setDirection()` ([#1470](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1470)).
+- Fixes bad initial data from REV 2m distance sensor.
+- Fixes rare crash from rapid telemetry and log usage ([#1232](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1232)).
+
+</Accordion>
+
+<Accordion title="Version 10.2 (January 21, 2025)">
+
+**Season:** INTO THE DEEP (2024–2025)
+
+### Enhancements
+
+- Adds ability to upload Limelight 3A pipelines from the Robot Controller, enabling teams to version-control their Limelight configurations.
+
+### Bug Fixes
+
+- Fixes a bug where specifying `RUN_TO_POSITION` mode before calling `setTargetPosition()` required a power cycle to recover ([#1345](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1345)).
+- Throws a descriptive exception when a `PredominantColorProcessor` region of interest is `null`.
+- Throws a descriptive exception when an `ImageRegion` is constructed with malformed boundaries.
+
+</Accordion>
+
+<Accordion title="Version 10.1.1 (November 2, 2024)">
+
+<Warning>
+**Breaking Change:** Requires **Android Studio Ladybug (2024.2)** or later. Projects built with earlier Android Studio versions must be migrated.
+</Warning>
+
+- Adds `toString()` to `Pose2D` and `SparkFunOTOS.Pose2D`.
+
+<Note>
+Android Studio Ladybug bundles JDK 21, which deprecates Java 1.8 support. The SDK's `targetCompatibility` and `sourceCompatibility` remain at `VERSION_1_8` for OnBotJava compatibility. Deprecation warnings from the IDE are expected and benign for now.
+</Note>
+
+</Accordion>
+
+<Accordion title="Version 10.1 (September 19, 2024)">
+
+**Season:** INTO THE DEEP (2024–2025)
+
+### Enhancements
+
+- **`ColorBlobLocatorProcessor`** — new OpenCV-based processor for color blob detection:
+  - Pre-defined or custom color ranges (RGB, HSV, YCrCb).
+  - Region-of-interest restriction.
+  - Erosion/dilation morphology.
+  - Sort and filter utilities.
+  - Sample: `ConceptVisionColorLocator`.
+- **`PredominantColorProcessor`** — treats a region of the camera frame as a long-range color sensor, returning the dominant color matched against a set of swatches. Sample: `ConceptVisionColorSensor`.
+- Updated Self-Inspect to report RC/DS version mismatches as a **caution** rather than a failure.
+
+### Bug Fixes
+
+- Fixes `AngularVelocity` unit conversion regression ([#1070](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/1070)).
+
+</Accordion>
+
+<Accordion title="Version 10.0 (August 28, 2024)">
+
+**Season:** INTO THE DEEP (2024–2025)
+
+<Warning>
+**Breaking Changes**
+
+- **TensorFlow Object Detection removed.** All Java classes and Blocks for TFOD have been deleted. Remove any TFOD code before upgrading.
+- **`AngularVelocity.unit`** (type `AngleUnit`) renamed to **`AngularVelocity.angleUnit`** (type `UnnormalizedAngleUnit`). Update any code accessing this field.
+</Warning>
+
+### Enhancements
+
+- Adds support for **Limelight 3A** vision coprocessor.
+- Adds initial support for **REV Servo Hub** (requires both DS and RC updated to 10.0).
+- Adds support for **REV 9-Axis IMU** (REV-31-3332) via the universal IMU interface; new `Rev9AxisImuOrientationOnRobot` class.
+- `Telemetry` gains `setNumDecimalPlaces()` and now auto-formats `double`/`float` values.
+- Adds support for SparkFun QWIIC LED Stick and REV Digital Indicator LED (sample: `ConceptRevLED`).
+- Adds I2C driver for Maxbotix Maxsonar I2CXL sonar rangefinder.
+- Adds `setPwmEnable()`, `setPwmDisable()`, `isPwmEnabled()` Blocks for servos.
+- Two OpModes with the same name are automatically renamed with `"-ClassName"` suffix.
+- Updated AprilTag Library for INTO THE DEEP; `getCurrentGameTagLibrary()` now returns INTO THE DEEP tags.
+
+</Accordion>
+
+<Accordion title="Version 9.2 (July 1, 2024)">
+
+<Note>
+TensorFlow Object Detection Java classes and Blocks were **deprecated** in this release and removed in 10.0. TFOD samples were removed. Migrate to AprilTags or `ColorBlobLocatorProcessor`.
+</Note>
+
+### Enhancements
+
+- Adds explanatory text to failed inspection items (tap the red icon to view).
+- New "variable set and return" block in the Blocks editor.
+- Switchable camera controls now act on the currently active camera.
+- Adds support for **REV USB PS4 Compatible Gamepad** (REV-31-2983).
+- Adds `ConceptAprilTagMultiPortal` sample.
+- Adds support for **OctoQuad** Quadrature Encoder & Pulse Width Interface Module.
+- `@ExportAprilTagLibraryToBlocks` annotation for exporting custom tag libraries to Blocks.
+- Adds support for **SparkFun Optical Tracking Odometry Sensor**.
+
+### Bug Fixes
+
+- Fixes `IndexOutOfBoundsError` when calling `visionPortal.close()` ([#942](https://github.com/FIRST-Tech-Challenge/FtcRobotController/issues/942)).
+- Fixes incorrect deadzone for certain gamepads with Advanced Gamepad Features enabled.
+
+</Accordion>
+
+<Accordion title="Version 9.0 (August 30, 2023)">
+
+**Season:** CENTERSTAGE (2023–2024)
+
+<Warning>
+**Breaking Changes**
+
+- **Vuforia removed.** All Vuforia Java classes and Blocks have been deleted. The `VisionPortal`/AprilTag API is the replacement for computer vision.
+- **`AprilTagDetection` and `AprilTagPose` fields are now `final`.**
+- **`VisionPortal.Builder` method renamed:** `setCameraMonitorViewId()` → `setLiveViewContainerId()`, `enableCameraMonitoring()` → `enableLiveView()`.
+</Warning>
+
+### Enhancements
+
+- Adds support for **DFRobot HuskyLens** Vision Sensor.
+- Blocks teams can now perform webcam calibration (new `UtilityCameraFrameCapture` sample, `System.currentTimeMillis` block, `VisionPortal.saveNextFrameRaw` block).
+- `RobotDriveByGyro` updated to use the universal IMU interface.
+- Standardizes on "OpMode" (not "Opmode") throughout the codebase and documentation; introduces "linear OpMode" and "iterative OpMode" terminology.
+- Overhauled `OpMode` and `LinearOpMode` Javadoc for clarity.
+
+### Bug Fixes
+
+- Fixes PlayStation gamepads not working in Bluetooth mode (not legal for competition but useful for outreach/charging scenarios).
+- Fixes automatic TeleOp preselection (broken since 8.2).
+- Fixes OnBotJava autocomplete and auto-import issues.
+- Fixes Driver Station telemetry intermittent freeze in Monospace mode.
+
+</Accordion>

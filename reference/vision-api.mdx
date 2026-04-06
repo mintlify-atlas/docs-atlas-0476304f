@@ -1,0 +1,457 @@
+---
+title: "Vision API Reference"
+description: "Reference for VisionPortal, AprilTagProcessor, and ColorBlobLocatorProcessor in the FTC SDK."
+---
+
+The FTC SDK Vision API is built around `VisionPortal`, a unified pipeline that manages camera streaming and routes frames to one or more `VisionProcessor` implementations. Built-in processors include `AprilTagProcessor` and `ColorBlobLocatorProcessor`.
+
+<Note>
+Always call `visionPortal.close()` at the end of your OpMode to free camera and CPU resources.
+</Note>
+
+---
+
+## VisionPortal.Builder
+
+Build a `VisionPortal` instance using the fluent builder API. At minimum you must call `setCamera()` and `build()`.
+
+```java
+VisionPortal visionPortal = new VisionPortal.Builder()
+    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+    .setCameraResolution(new Size(640, 480))
+    .addProcessor(aprilTag)
+    .build();
+```
+
+### Builder Methods
+
+<ResponseField name="setCamera(WebcamName webcamName)" type="Builder">
+  Configures the portal to use an external USB webcam specified by its hardware map name.
+
+  ```java
+  builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
+  ```
+</ResponseField>
+
+<ResponseField name="setCamera(BuiltinCameraDirection direction)" type="Builder">
+  Configures the portal to use the built-in camera on an RC phone. Not applicable to Control Hub.
+
+  ```java
+  builder.setCamera(BuiltinCameraDirection.BACK);
+  ```
+</ResponseField>
+
+<ResponseField name="setCameraResolution(Size resolution)" type="Builder">
+  Sets the camera streaming resolution. Not all cameras support all resolutions; if unsupported, the driver selects the nearest available resolution.
+
+  ```java
+  builder.setCameraResolution(new Size(640, 480));
+  ```
+</ResponseField>
+
+<ResponseField name="addProcessor(VisionProcessor processor)" type="Builder">
+  Attaches a `VisionProcessor` to the portal. Frames will be routed to each added processor. Multiple processors can be added.
+
+  ```java
+  builder.addProcessor(aprilTagProcessor);
+  builder.addProcessor(colorBlobProcessor);
+  ```
+</ResponseField>
+
+<ResponseField name="setLiveViewContainerId(int id)" type="Builder">
+  Sets the Android View ID that will display the camera live view preview. For use in custom activity layouts.
+</ResponseField>
+
+<ResponseField name="enableLiveView(boolean enable)" type="Builder">
+  Enables or disables the on-device camera preview (LiveView). Disabling reduces CPU usage when preview is not needed.
+
+  ```java
+  builder.enableLiveView(false); // no preview, saves CPU
+  ```
+</ResponseField>
+
+<ResponseField name="setAutoStartStreamOnBuild(boolean autoStart)" type="Builder">
+  Controls whether camera streaming starts automatically when `build()` is called. Default is `true`. Set to `false` to defer streaming until `visionPortal.resumeStreaming()` is called explicitly.
+
+  ```java
+  builder.setAutoStartStreamOnBuild(false);
+  ```
+
+  <Note>Added in SDK 9.1 with corresponding Blocks support.</Note>
+</ResponseField>
+
+<ResponseField name="setShowStatsOverlay(boolean show)" type="Builder">
+  Controls whether the frames-per-second and processing statistics overlay is rendered on the LiveView. Default is `true`.
+
+  ```java
+  builder.setShowStatsOverlay(false);
+  ```
+
+  <Note>Added in SDK 9.1.</Note>
+</ResponseField>
+
+<ResponseField name="build()" type="VisionPortal">
+  Finalizes the configuration and returns a `VisionPortal` instance. Starts streaming unless `setAutoStartStreamOnBuild(false)` was called.
+</ResponseField>
+
+---
+
+## VisionPortal
+
+The `VisionPortal` object controls the camera stream lifecycle and the enabled state of attached processors.
+
+### Methods
+
+<ResponseField name="stopStreaming()" type="void">
+  Pauses camera streaming to save CPU and power. Processors will not receive new frames. Resume with `resumeStreaming()`.
+
+  ```java
+  if (gamepad1.dpad_down) {
+      visionPortal.stopStreaming();
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="resumeStreaming()" type="void">
+  Resumes camera streaming after a `stopStreaming()` call. There is a brief delay while the camera restarts.
+
+  ```java
+  if (gamepad1.dpad_up) {
+      visionPortal.resumeStreaming();
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="close()" type="void">
+  Permanently closes the camera and releases all resources. Call this at the end of `runOpMode()`. The portal cannot be reused after closing.
+
+  ```java
+  // At the end of runOpMode()
+  visionPortal.close();
+  ```
+</ResponseField>
+
+<ResponseField name="getCameraState()" type="VisionPortal.CameraState">
+  Returns the current state of the camera. Useful for waiting until the camera is ready before proceeding.
+
+  Common states: `OPENING_CAMERA_DEVICE`, `CAMERA_DEVICE_READY`, `STARTING_STREAM`, `STREAMING`, `STOPPING_STREAM`, `CLOSED`.
+
+  ```java
+  while (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+      sleep(20);
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="setProcessorEnabled(VisionProcessor processor, boolean enabled)" type="void">
+  Enables or disables a specific processor without stopping the camera stream. Disabled processors do not receive frames, reducing CPU load.
+
+  ```java
+  visionPortal.setProcessorEnabled(aprilTag, false); // pause detection
+  visionPortal.setProcessorEnabled(aprilTag, true);  // resume detection
+  ```
+</ResponseField>
+
+---
+
+## AprilTagProcessor.Builder
+
+Configures an `AprilTagProcessor` before attaching it to a `VisionPortal`.
+
+```java
+AprilTagProcessor aprilTag = new AprilTagProcessor.Builder()
+    .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+    .build();
+```
+
+### Builder Methods
+
+<ResponseField name="setTagLibrary(AprilTagLibrary library)" type="Builder">
+  Specifies which tag library to use for pose estimation and metadata lookup. Defaults to `AprilTagGameDatabase.getCurrentGameTagLibrary()`, which returns the current season's tags.
+
+  ```java
+  // Use the current game's tags (default behavior)
+  builder.setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary());
+  ```
+
+  <Note>
+  As of SDK 11.0, `getCurrentGameTagLibrary()` returns DECODE tags. Tags on the Obelisk are excluded from localization samples because they should not be used for navigation.
+  </Note>
+</ResponseField>
+
+<ResponseField name="setOutputUnits(DistanceUnit distanceUnit, AngleUnit angleUnit)" type="Builder">
+  Sets the units used in `AprilTagDetection.ftcPose` fields. Defaults to inches and degrees.
+
+  ```java
+  builder.setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES);
+  ```
+</ResponseField>
+
+<ResponseField name="setSuppressCalibrationWarnings(boolean suppress)" type="Builder">
+  When `true`, suppresses logcat warnings about missing or imprecise camera calibration. Useful during development when calibration is not yet set up.
+
+  ```java
+  builder.setSuppressCalibrationWarnings(true);
+  ```
+
+  <Note>Added in SDK 9.1.</Note>
+</ResponseField>
+
+<ResponseField name="build()" type="AprilTagProcessor">
+  Returns the configured `AprilTagProcessor` instance.
+</ResponseField>
+
+---
+
+## AprilTagProcessor
+
+<ResponseField name="getDetections()" type="List<AprilTagDetection>">
+  Returns the list of all AprilTag detections from the most recent camera frame. Tags not in the configured library are still detected (with `metadata == null`) but do not have pose data.
+
+  ```java
+  List<AprilTagDetection> detections = aprilTag.getDetections();
+  for (AprilTagDetection detection : detections) {
+      if (detection.metadata != null) {
+          telemetry.addLine(String.format("Tag %d (%s): range=%.1f\"",
+              detection.id, detection.metadata.name, detection.ftcPose.range));
+      }
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="getFreshDetections()" type="List<AprilTagDetection>">
+  Returns only detections from frames processed since the last call to `getFreshDetections()`. Returns `null` if no new frame is available. Useful for rate-limiting processing.
+
+  ```java
+  List<AprilTagDetection> fresh = aprilTag.getFreshDetections();
+  if (fresh != null) {
+      // process only new data
+  }
+  ```
+</ResponseField>
+
+---
+
+## AprilTagDetection
+
+Each element of the detections list is an `AprilTagDetection` object with the following fields.
+
+<ResponseField name="id" type="int">
+  The numeric ID of the detected tag. Always populated regardless of whether the tag is in the library.
+</ResponseField>
+
+<ResponseField name="metadata" type="AprilTagMetadata">
+  Metadata from the tag library. `null` if the tag ID is not in the configured library. Check for `null` before accessing sub-fields.
+
+  <Expandable title="metadata fields">
+    <ResponseField name="metadata.name" type="String">
+      Human-readable tag name from the library (e.g. `"BlueAllianceLeft"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="ftcPose" type="AprilTagPoseFtc">
+  Robot-relative pose of the tag. Only populated when `metadata != null`. All values are in the units configured via `setOutputUnits()`.
+
+  <Expandable title="ftcPose fields">
+    <ResponseField name="ftcPose.range" type="double">
+      Straight-line distance from the camera to the tag center.
+    </ResponseField>
+    <ResponseField name="ftcPose.bearing" type="double">
+      Horizontal angle from the camera's forward axis to the tag. Positive = tag is to the left of center.
+    </ResponseField>
+    <ResponseField name="ftcPose.elevation" type="double">
+      Vertical angle from the camera's horizontal to the tag. Positive = tag is above center.
+    </ResponseField>
+    <ResponseField name="ftcPose.x" type="double">
+      Lateral displacement (right is positive).
+    </ResponseField>
+    <ResponseField name="ftcPose.y" type="double">
+      Forward displacement (forward is positive).
+    </ResponseField>
+    <ResponseField name="ftcPose.z" type="double">
+      Vertical displacement (up is positive).
+    </ResponseField>
+    <ResponseField name="ftcPose.yaw" type="double">
+      Tag rotation around the vertical axis.
+    </ResponseField>
+    <ResponseField name="ftcPose.pitch" type="double">
+      Tag rotation around the lateral axis.
+    </ResponseField>
+    <ResponseField name="ftcPose.roll" type="double">
+      Tag rotation around the forward axis.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Full AprilTag Example
+
+```java
+@TeleOp(name = "Concept: AprilTag", group = "Concept")
+public class ConceptAprilTag extends LinearOpMode {
+
+    private AprilTagProcessor aprilTag;
+    private VisionPortal visionPortal;
+
+    @Override
+    public void runOpMode() {
+        aprilTag = new AprilTagProcessor.Builder().build();
+
+        visionPortal = new VisionPortal.Builder()
+            .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+            .addProcessor(aprilTag)
+            .build();
+
+        telemetry.addData(">", "Press START");
+        telemetry.update();
+        waitForStart();
+
+        while (opModeIsActive()) {
+            List<AprilTagDetection> detections = aprilTag.getDetections();
+            telemetry.addData("# Tags", detections.size());
+
+            for (AprilTagDetection d : detections) {
+                if (d.metadata != null) {
+                    telemetry.addLine(String.format(
+                        "(ID %d) %s  Range=%.1f  Bearing=%.1f",
+                        d.id, d.metadata.name,
+                        d.ftcPose.range, d.ftcPose.bearing));
+                } else {
+                    telemetry.addLine(String.format("(ID %d) Unknown", d.id));
+                }
+            }
+            telemetry.update();
+
+            if (gamepad1.dpad_down) visionPortal.stopStreaming();
+            if (gamepad1.dpad_up)   visionPortal.resumeStreaming();
+            sleep(20);
+        }
+
+        visionPortal.close();
+    }
+}
+```
+
+---
+
+## ColorBlobLocatorProcessor.Builder
+
+Detects regions of a specified color using OpenCV blob detection. Added in SDK 10.1.
+
+```java
+ColorBlobLocatorProcessor colorLocator = new ColorBlobLocatorProcessor.Builder()
+    .setTargetColorRange(ColorRange.BLUE)
+    .setRoi(ImageRegion.entireFrame())
+    .setDrawContours(true)
+    .setBlurSize(5)
+    .build();
+```
+
+### Builder Methods
+
+<ResponseField name="setTargetColorRange(ColorRange range)" type="Builder">
+  Sets the target color to detect. Can use a pre-defined `ColorRange` or construct a custom one in RGB, HSV, or YCrCb color space.
+
+  <Expandable title="Pre-defined ColorRange values">
+    <ResponseField name="ColorRange.RED" type="ColorRange">Detects red-colored objects.</ResponseField>
+    <ResponseField name="ColorRange.BLUE" type="ColorRange">Detects blue-colored objects.</ResponseField>
+    <ResponseField name="ColorRange.GREEN" type="ColorRange">Detects green-colored objects.</ResponseField>
+    <ResponseField name="ColorRange.YELLOW" type="ColorRange">Detects yellow-colored objects.</ResponseField>
+  </Expandable>
+
+  ```java
+  // Pre-defined
+  builder.setTargetColorRange(ColorRange.BLUE);
+
+  // Custom HSV range
+  builder.setTargetColorRange(new ColorRange(ColorSpace.HSV,
+      new Scalar(100, 100, 100),
+      new Scalar(130, 255, 255)));
+  ```
+</ResponseField>
+
+<ResponseField name="setRoi(ImageRegion roi)" type="Builder">
+  Restricts blob detection to a specific region of the camera frame. Reduces noise from areas outside the region of interest.
+
+  ```java
+  // Lower half of the frame only
+  builder.setRoi(ImageRegion.asUnityCenterCoordinates(-1, -1, 1, 0));
+
+  // Full frame
+  builder.setRoi(ImageRegion.entireFrame());
+  ```
+</ResponseField>
+
+<ResponseField name="setDrawContours(boolean draw)" type="Builder">
+  When `true`, detected blob contours are drawn on the LiveView preview. Useful for tuning color thresholds.
+</ResponseField>
+
+<ResponseField name="setBlurSize(int kernelSize)" type="Builder">
+  Sets the Gaussian blur kernel size applied before thresholding. Larger values reduce noise but decrease precision. Must be an odd integer.
+
+  ```java
+  builder.setBlurSize(5); // moderate smoothing
+  ```
+</ResponseField>
+
+<ResponseField name="build()" type="ColorBlobLocatorProcessor">
+  Returns the configured `ColorBlobLocatorProcessor`.
+</ResponseField>
+
+---
+
+## ColorBlobLocatorProcessor.Blob
+
+Each detected blob from `colorLocator.getBlobs()` is represented as a `Blob` object.
+
+<ResponseField name="getBoxFit()" type="RotatedRect">
+  Returns a `RotatedRect` representing the minimum bounding box around the blob contour. Fields include `center` (Point), `size` (Size), and `angle` (degrees).
+
+  ```java
+  RotatedRect box = blob.getBoxFit();
+  telemetry.addData("Blob center", "%.0f, %.0f", box.center.x, box.center.y);
+  telemetry.addData("Blob size",   "%.0f x %.0f", box.size.width, box.size.height);
+  ```
+</ResponseField>
+
+<ResponseField name="getContourArea()" type="double">
+  Returns the area of the blob contour in pixels. Use this to filter out small noise blobs.
+
+  ```java
+  // Filter blobs smaller than 100 pixels
+  blobs.removeIf(blob -> blob.getContourArea() < 100);
+  ```
+</ResponseField>
+
+<ResponseField name="getArcLength()" type="double">
+  Returns the perimeter of the blob contour in pixels. Added in SDK 10.3.
+</ResponseField>
+
+<ResponseField name="getCircularity()" type="double">
+  Returns a circularity score from **0.0** (very elongated) to **1.0** (perfect circle), calculated as `4π × area / perimeter²`. Use to distinguish round game elements from irregular shapes. Added in SDK 10.3.
+
+  ```java
+  // Keep only roughly circular blobs
+  blobs.removeIf(blob -> blob.getCircularity() < 0.75);
+  ```
+</ResponseField>
+
+### Sorting and Filtering Blobs
+
+<Tip>
+As of SDK 10.3, use `ColorBlobLocatorProcessor.Util.sortByCriteria()` and `filterByCriteria()` with `BlobCriteria` constants (e.g. `BY_CONTOUR_AREA`, `BY_ARC_LENGTH`, `BY_CIRCULARITY`) for clean, readable blob post-processing.
+</Tip>
+
+```java
+List<ColorBlobLocatorProcessor.Blob> blobs = colorLocator.getBlobs();
+
+// Sort largest-first and keep only large blobs
+ColorBlobLocatorProcessor.Util.sortByCriteria(blobs, BlobCriteria.BY_CONTOUR_AREA, SortOrder.DESCENDING);
+ColorBlobLocatorProcessor.Util.filterByCriteria(blobs, BlobCriteria.BY_CONTOUR_AREA, 500);
+
+if (!blobs.isEmpty()) {
+    RotatedRect target = blobs.get(0).getBoxFit();
+    telemetry.addData("Target X", target.center.x);
+    telemetry.addData("Target Y", target.center.y);
+}
+```

@@ -1,0 +1,169 @@
+---
+title: 'TeamCode setup'
+description: "How to configure the TeamCode module, copy sample OpModes, and organize your team's robot code."
+---
+
+The **TeamCode** module is the home for your team's robot code. It ships as an empty module — a clean slate — inside the FtcRobotController Android Studio project. All OpModes you write or copy from the samples folder belong here.
+
+<Note>
+  Never modify files inside `FtcRobotController/src/main/java/.../external/samples/`. Copy samples to TeamCode and modify the copy.
+</Note>
+
+## Module location
+
+```
+TeamCode/
+└── src/main/java/org/firstinspires/ftc/teamcode/
+    └── (your OpMode files go here)
+```
+
+## Copying a sample OpMode
+
+The fastest way to get started is to copy an existing sample into TeamCode and adapt it.
+
+<Steps>
+  <Step title="Find the sample in Android Studio">
+    Switch the Project panel to **Android** view. Expand:
+    `FtcRobotController > java > org.firstinspires.ftc.robotcontroller > external > samples`
+  </Step>
+  <Step title="Copy the file">
+    Right-click the desired `.java` file and select **Copy**.
+  </Step>
+  <Step title="Open the TeamCode package">
+    Expand: `TeamCode > java`
+  </Step>
+  <Step title="Paste into TeamCode">
+    Right-click `org.firstinspires.ftc.teamcode` and select **Paste**. Android Studio prompts you for a new class name.
+  </Step>
+  <Step title="Name the class">
+    Choose a descriptive name that starts with a capital letter (e.g., `AutoScoreSpecimen`). Android Studio renames both the file and the class declaration.
+  </Step>
+  <Step title="Update the OpMode annotation">
+    Change the `name` and optionally the `group` fields in `@TeleOp` or `@Autonomous` to something meaningful for your team:
+
+    ```java
+    @TeleOp(name = "Drive: Tank", group = "TeleOp")
+    public class TankDrive extends LinearOpMode {
+        // ...
+    }
+    ```
+  </Step>
+  <Step title="Remove @Disabled">
+    Delete or comment out the `@Disabled` line. The OpMode will then appear in the Driver Station's selection list.
+  </Step>
+</Steps>
+
+## OpMode annotations
+
+Every OpMode must be annotated with either `@TeleOp` or `@Autonomous`. Both annotations accept the same fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | `String` | The label shown on the Driver Station OpMode list |
+| `group` | `String` | Groups related OpModes together in the list |
+
+```java
+@Autonomous(name = "Auto: Drive to Basket", group = "Autonomous")
+public class AutoDriveToBasket extends LinearOpMode {
+    @Override
+    public void runOpMode() {
+        // your code here
+    }
+}
+```
+
+<Tip>
+  Use consistent `group` values across your OpModes (e.g., `"TeleOp"` and `"Autonomous"`) so the Driver Station sorts them neatly. If two OpModes share the same `name`, the SDK automatically appends `- ClassName` to disambiguate.
+</Tip>
+
+## Hardware abstraction with RobotHardware
+
+For teams with multiple OpModes that share the same actuators and sensors, the `ConceptExternalHardwareClass` + `RobotHardware` pattern avoids duplicating hardware setup across every file.
+
+- **`RobotHardware.java`** — a plain Java class (not an OpMode) that holds all `DcMotor`, `Servo`, and sensor references and their initialization logic.
+- **`ConceptExternalHardwareClass.java`** — an OpMode that creates an instance of `RobotHardware` and delegates all hardware calls to it.
+
+```java
+// Inside your OpMode
+RobotHardware robot = new RobotHardware(this);
+
+@Override
+public void runOpMode() {
+    robot.init();
+    waitForStart();
+    while (opModeIsActive()) {
+        robot.setDrivePower(gamepad1.left_stick_y, gamepad1.right_stick_y);
+        robot.setArmPower(gamepad2.right_stick_y);
+        telemetry.update();
+    }
+}
+```
+
+The hardware class receives a reference to the calling OpMode (`this`) so it can access `hardwareMap`, `telemetry`, and other OpMode members.
+
+<Tip>
+  In OnBot Java, add `RobotHardware.java` as a new file and select **Not an OpMode** for the file type. In SDK 11.0+, use the **Example Project** dropdown — selecting `ConceptExternalHardwareClass` imports `RobotHardware.java` automatically.
+</Tip>
+
+## Sharing state between OpModes with Blackboard
+
+Since SDK 10.3, every OpMode has a `blackboard` member — a standard `HashMap` that persists between OpModes for the lifetime of a robot session (but not across power cycles, downloads, or robot resets).
+
+A common use case is storing Autonomous results (e.g., alliance color, game element position) so that the subsequent TeleOp can start in the correct state.
+
+```java
+// In your Autonomous OpMode — store the alliance color
+blackboard.put("Alliance", "RED");
+
+// In your TeleOp OpMode — retrieve it
+String alliance = (String) blackboard.getOrDefault("Alliance", "UNKNOWN");
+```
+
+<Warning>
+  Store and retrieve values using the same type. Storing a `Double` and casting it to `Integer` will throw a `ClassCastException` at runtime.
+</Warning>
+
+The `ConceptBlackboard` sample demonstrates all common blackboard operations including `put`, `get`, `getOrDefault`, and key constants.
+
+## Advanced: cloning TeamCode for multiple sub-teams
+
+If your club has multiple teams sharing one codebase but needing separate modules, you can clone the TeamCode module. Each clone becomes an independent Android Studio module with its own package.
+
+<Warning>
+  This is an advanced operation. Make a full project backup before starting. Perform all steps with Android Studio closed.
+</Warning>
+
+<Steps>
+  <Step title="Copy the TeamCode folder">
+    Using your OS file manager, copy the entire `TeamCode/` folder to a sibling folder, e.g., `Team0417/`.
+  </Step>
+  <Step title="Delete the .iml file">
+    Inside the new `Team0417/` folder, delete `TeamCode.iml`.
+  </Step>
+  <Step title="Rename the Java package folder">
+    Rename `Team0417/src/main/java/org/firstinspires/ftc/teamcode` to `team0417` (lowercase).
+  </Step>
+  <Step title="Update AndroidManifest.xml">
+    Edit `Team0417/src/main/AndroidManifest.xml`. Change:
+
+    ```xml
+    package="org.firstinspires.ftc.teamcode"
+    ```
+
+    to:
+
+    ```xml
+    package="org.firstinspires.ftc.team0417"
+    ```
+  </Step>
+  <Step title="Register the new module">
+    Add the following line to the root `settings.gradle`:
+
+    ```bash
+    include ':Team0417'
+    ```
+  </Step>
+  <Step title="Sync and build">
+    Open Android Studio and run **Build > Clean Project**. Select the desired module from the module dropdown before clicking the green Run arrow to deploy to the correct device.
+  </Step>
+</Steps>

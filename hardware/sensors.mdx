@@ -1,0 +1,212 @@
+---
+title: "Sensors"
+description: "Read color, distance, touch, and analog sensors using the FTC SDK hardwareMap."
+---
+
+## General pattern
+
+All sensors follow the same retrieval pattern: get a reference from `hardwareMap` during initialization, then read from it inside the loop.
+
+```java
+// In init (before waitForStart):
+ColorSensor colorSensor = hardwareMap.get(ColorSensor.class, "sensor_color");
+
+// In loop:
+int r = colorSensor.red();
+int g = colorSensor.green();
+int b = colorSensor.blue();
+```
+
+<Warning>
+Never call `hardwareMap.get()` inside `loop()` or the `while (opModeIsActive())` loop. Retrieve all devices during initialization.
+</Warning>
+
+For IMU-specific usage, see the [IMU page](/hardware/imu).
+
+---
+
+## Sensor types
+
+| Sensor type | `hardwareMap` class | Typical hardware |
+|-------------|---------------------|-----------------|
+| Color | `NormalizedColorSensor` | REV Color Sensor V3, AndyMark Proximity & Color |
+| Distance (time-of-flight) | `DistanceSensor` | REV 2m Distance Sensor (REV-31-1505) |
+| Touch / digital input | `DigitalChannel` | REV Touch Sensor, limit switches |
+| Analog input | `AnalogInput` | Potentiometers, analog range sensors |
+| IMU | `IMU` | Built-in BNO055 / BHI260 — see [IMU page](/hardware/imu) |
+
+---
+
+## Color sensor
+
+The SDK recommends using `NormalizedColorSensor` over the older `ColorSensor` interface because it returns consistent `0.0`–`1.0` values regardless of the specific sensor hardware.
+
+### Retrieving and reading
+
+```java
+NormalizedColorSensor colorSensor;
+
+// In init:
+colorSensor = hardwareMap.get(NormalizedColorSensor.class, "sensor_color");
+
+// Enable the built-in LED if the sensor supports it
+if (colorSensor instanceof SwitchableLight) {
+    ((SwitchableLight) colorSensor).enableLight(true);
+}
+
+// In loop:
+NormalizedRGBA colors = colorSensor.getNormalizedColors();
+
+telemetry.addLine()
+    .addData("Red",   "%.3f", colors.red)
+    .addData("Green", "%.3f", colors.green)
+    .addData("Blue",  "%.3f", colors.blue);
+telemetry.addData("Alpha", "%.3f", colors.alpha);
+```
+
+### Gain
+
+The `gain` multiplier increases reported values in low-light conditions. Too high a gain causes all channels to saturate at `1.0`.
+
+```java
+colorSensor.setGain(2.0f);  // default is 1.0; set during init or adjust during loop
+```
+
+### Converting to HSV
+
+Android's `Color` utility converts normalized RGBA to HSV (hue, saturation, value), which is more reliable for distinguishing colors under varying light.
+
+```java
+final float[] hsvValues = new float[3];
+Color.colorToHSV(colors.toColor(), hsvValues);
+
+float hue        = hsvValues[0];  // 0–360 degrees
+float saturation = hsvValues[1];  // 0.0–1.0
+float value      = hsvValues[2];  // 0.0–1.0
+```
+
+### Combined color + distance sensors
+
+Some sensors (REV Color Sensor V3, AndyMark Proximity & Color) also implement `DistanceSensor`. The distance reading is only reliable at very short range (a few centimeters).
+
+```java
+if (colorSensor instanceof DistanceSensor) {
+    double distanceCm = ((DistanceSensor) colorSensor).getDistance(DistanceUnit.CM);
+    telemetry.addData("Distance (cm)", "%.3f", distanceCm);
+}
+```
+
+---
+
+## Distance sensor (REV 2m)
+
+The REV 2m Distance Sensor (REV-31-1505) uses time-of-flight to measure distances up to 2 meters.
+
+### Retrieving and reading
+
+```java
+private DistanceSensor sensorDistance;
+
+// In init:
+sensorDistance = hardwareMap.get(DistanceSensor.class, "sensor_distance");
+
+// In loop:
+double distMm   = sensorDistance.getDistance(DistanceUnit.MM);
+double distCm   = sensorDistance.getDistance(DistanceUnit.CM);
+double distIn   = sensorDistance.getDistance(DistanceUnit.INCH);
+double distM    = sensorDistance.getDistance(DistanceUnit.METER);
+
+telemetry.addData("Range (mm)", "%.1f", distMm);
+telemetry.addData("Range (in)", "%.1f", distIn);
+```
+
+### Rev2mDistanceSensor-specific methods
+
+Cast to `Rev2mDistanceSensor` to access diagnostic information.
+
+```java
+Rev2mDistanceSensor sensorToF = (Rev2mDistanceSensor) sensorDistance;
+
+telemetry.addData("Model ID",    "%x", sensorToF.getModelID());
+telemetry.addData("Timed out",   sensorToF.didTimeoutOccur());
+```
+
+<Note>
+`DistanceUnit` options are `MM`, `CM`, `METER`, and `INCH`. Import `org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit`.
+</Note>
+
+---
+
+## Touch sensor / digital channel
+
+Touch sensors and limit switches are read as digital inputs through `DigitalChannel`. The signal reads `false` (LOW) when the button is pressed.
+
+```java
+DigitalChannel digitalTouch;
+
+// In init:
+digitalTouch = hardwareMap.get(DigitalChannel.class, "digitalTouch");
+digitalTouch.setMode(DigitalChannel.Mode.INPUT);
+
+// In loop:
+if (digitalTouch.getState() == false) {
+    telemetry.addData("Button", "PRESSED");
+} else {
+    telemetry.addData("Button", "NOT PRESSED");
+}
+```
+
+<Note>
+`getState()` returns `false` when pressed because most digital inputs use a pull-up resistor — the button pulls the line LOW when activated.
+</Note>
+
+---
+
+## Analog sensors
+
+Potentiometers and other analog sensors are read through `AnalogInput`, which returns a voltage.
+
+```java
+AnalogInput potentiometer;
+
+// In init:
+potentiometer = hardwareMap.get(AnalogInput.class, "pot");
+
+// In loop:
+double voltage    = potentiometer.getVoltage();
+double maxVoltage = potentiometer.getMaxVoltage();  // typically 3.3 V
+
+// Normalize to 0.0–1.0
+double normalizedPos = voltage / maxVoltage;
+telemetry.addData("Position", "%.3f", normalizedPos);
+```
+
+<Tip>
+Use `getMaxVoltage()` rather than hard-coding `3.3` to stay compatible with future hardware revisions.
+</Tip>
+
+---
+
+## Supported hardware
+
+<AccordionGroup>
+  <Accordion title="Color sensors">
+    - REV Color Sensor V2 and V3 (includes proximity/distance)
+    - AndyMark Proximity & Color Sensor
+    
+    Use `NormalizedColorSensor` for consistent cross-sensor values.
+  </Accordion>
+  <Accordion title="Distance sensors">
+    - REV 2m Distance Sensor (REV-31-1505) — time-of-flight, up to 2 m
+    - REV Color Sensor V3 — short-range IR proximity only (a few cm)
+    - AndyMark Proximity & Color Sensor — short-range IR proximity only
+  </Accordion>
+  <Accordion title="Touch / digital sensors">
+    - REV Touch Sensor
+    - Any normally-open switch wired to a digital input port
+  </Accordion>
+  <Accordion title="Analog sensors">
+    - Potentiometers (e.g., for measuring arm angle)
+    - Any sensor with a 0–3.3 V analog output
+  </Accordion>
+</AccordionGroup>

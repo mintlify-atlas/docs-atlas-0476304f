@@ -1,0 +1,227 @@
+---
+title: "Motors and servos"
+description: "Control DC motors, encoders, servos, and continuous rotation servos with the FTC SDK."
+---
+
+## Overview
+
+Motors and servos are retrieved from `hardwareMap` in the `init` phase of your OpMode and controlled during the `loop` or `runOpMode` body.
+
+<Warning>
+Always retrieve hardware devices (motors, servos, sensors) during initialization — before `waitForStart()` — never inside the loop. Calling `hardwareMap.get()` repeatedly in a loop wastes CPU and can cause latency spikes.
+</Warning>
+
+---
+
+## DcMotor
+
+### Retrieving a motor
+
+Devices are retrieved by class and the name you assigned in the Robot Configuration on the Driver Station app.
+
+```java
+private DcMotor leftDrive  = null;
+private DcMotor rightDrive = null;
+
+// In init (before waitForStart):
+leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
+rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+```
+
+### Setting power
+
+`setPower()` accepts a value in the range `-1.0` (full reverse) to `1.0` (full forward). A value of `0.0` stops the motor.
+
+```java
+leftDrive.setPower(0.75);   // 75% forward
+rightDrive.setPower(-0.5);  // 50% reverse
+```
+
+### Setting direction
+
+Because motors on opposite sides of a drivetrain face opposing directions, you typically reverse one side so that positive power moves the robot forward on both.
+
+```java
+leftDrive.setDirection(DcMotor.Direction.REVERSE);
+rightDrive.setDirection(DcMotor.Direction.FORWARD);
+```
+
+### Zero power behavior
+
+Controls what the motor does when power is set to `0`.
+
+| Behavior | Description |
+|----------|-------------|
+| `FLOAT`  | Motor coasts to a stop — the shaft turns freely. |
+| `BRAKE`  | Motor actively resists rotation — stops more quickly. |
+
+```java
+leftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+rightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+```
+
+---
+
+## RunMode and encoders
+
+`DcMotor.RunMode` controls how the motor controller interprets power commands and how encoders are used.
+
+| RunMode | Description |
+|---------|-------------|
+| `RUN_WITHOUT_ENCODER` | Raw power control. Encoder counts are ignored for motor control (but can still be read). |
+| `RUN_USING_ENCODER` | The controller uses encoder feedback to maintain a consistent velocity. |
+| `RUN_TO_POSITION` | The controller drives to a target encoder count, then stops. |
+| `STOP_AND_RESET_ENCODER` | Resets the encoder count to zero. Set this before using encoders. |
+
+### Resetting and setting modes
+
+```java
+// Reset encoder counts to zero
+leftDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+rightDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+
+// Switch to velocity-controlled mode
+leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+```
+
+### Reading encoder position
+
+```java
+int leftPos  = leftDrive.getCurrentPosition();  // returns encoder ticks
+int rightPos = rightDrive.getCurrentPosition();
+```
+
+---
+
+## Encoder-based driving
+
+`RUN_TO_POSITION` mode lets you specify a target encoder count and let the motor controller handle getting there. The motor must be running when `isBusy()` is checked.
+
+<Steps>
+  <Step title="Calculate a target position">
+    Convert your desired distance to encoder ticks using your motor's counts-per-revolution and wheel diameter.
+
+    ```java
+    static final double COUNTS_PER_MOTOR_REV  = 1440;  // e.g. TETRIX motor
+    static final double DRIVE_GEAR_REDUCTION  = 1.0;
+    static final double WHEEL_DIAMETER_INCHES = 4.0;
+    static final double COUNTS_PER_INCH =
+        (COUNTS_PER_MOTOR_REV * DRIVE_GEAR_REDUCTION) /
+        (WHEEL_DIAMETER_INCHES * 3.1415);
+    ```
+  </Step>
+  <Step title="Set the target position">
+    Target positions are absolute encoder counts, so add to the current position for relative movement.
+
+    ```java
+    int newLeftTarget  = leftDrive.getCurrentPosition()  + (int)(distanceInches * COUNTS_PER_INCH);
+    int newRightTarget = rightDrive.getCurrentPosition() + (int)(distanceInches * COUNTS_PER_INCH);
+
+    leftDrive.setTargetPosition(newLeftTarget);
+    rightDrive.setTargetPosition(newRightTarget);
+    ```
+  </Step>
+  <Step title="Switch to RUN_TO_POSITION and apply power">
+    Power must be set after switching to `RUN_TO_POSITION`. Use `Math.abs()` — the direction is controlled by whether the target is above or below the current count.
+
+    ```java
+    leftDrive.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+    rightDrive.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+
+    leftDrive.setPower(Math.abs(speed));
+    rightDrive.setPower(Math.abs(speed));
+    ```
+  </Step>
+  <Step title="Wait for completion">
+    Loop while both motors are busy. Include a timeout to prevent getting stuck.
+
+    ```java
+    while (opModeIsActive() &&
+           (runtime.seconds() < timeoutS) &&
+           (leftDrive.isBusy() && rightDrive.isBusy())) {
+
+        telemetry.addData("Target",     " %7d :%7d", newLeftTarget,  newRightTarget);
+        telemetry.addData("Current",    " %7d :%7d",
+                          leftDrive.getCurrentPosition(),
+                          rightDrive.getCurrentPosition());
+        telemetry.update();
+    }
+
+    // Stop and return to normal encoder mode
+    leftDrive.setPower(0);
+    rightDrive.setPower(0);
+    leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    ```
+  </Step>
+</Steps>
+
+<Note>
+Using `isBusy() && isBusy()` stops as soon as **either** motor reaches its target. Use `isBusy() || isBusy()` if you need **both** motors to finish before continuing.
+</Note>
+
+---
+
+## Servo
+
+Standard servos move to an absolute position. `setPosition()` accepts a value between `0.0` and `1.0`, corresponding to the full range of the servo's travel.
+
+```java
+private Servo claw = null;
+
+// In init:
+claw = hardwareMap.get(Servo.class, "claw");
+
+// In loop:
+claw.setPosition(0.0);  // fully closed
+claw.setPosition(1.0);  // fully open
+claw.setPosition(0.5);  // midpoint
+```
+
+### Direction
+
+```java
+claw.setDirection(Servo.Direction.REVERSE);  // reverses the 0.0–1.0 mapping
+```
+
+### Scaling the range
+
+`scaleRange()` restricts the physical travel to a sub-range. After calling it, `setPosition(0.0)` maps to `min` and `setPosition(1.0)` maps to `max` in physical terms. This is useful for protecting mechanisms from over-travel.
+
+```java
+// Limit servo to the middle 50% of its physical range
+claw.scaleRange(0.25, 0.75);
+```
+
+### PWM control
+
+You can disable the PWM signal to let the servo go limp (useful for mechanisms that should not fight against a hard stop).
+
+```java
+claw.setPwmDisable();    // servo shaft goes limp
+claw.setPwmEnable();     // re-enable PWM
+boolean active = claw.isPwmEnabled();
+```
+
+---
+
+## CRServo (continuous rotation servo)
+
+A `CRServo` spins continuously like a motor rather than moving to a position. `setPower()` accepts `-1.0` to `1.0`.
+
+```java
+private CRServo intake = null;
+
+// In init:
+intake = hardwareMap.get(CRServo.class, "intake");
+
+// In loop:
+intake.setPower(1.0);   // full speed forward
+intake.setPower(-0.5);  // half speed reverse
+intake.setPower(0.0);   // stop
+```
+
+<Tip>
+`CRServo` does not support encoder feedback. If you need position control on a continuous servo, use a `DcMotor` port instead and wire the servo to a DC motor controller, or add an external encoder.
+</Tip>

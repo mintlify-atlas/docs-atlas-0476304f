@@ -1,0 +1,112 @@
+---
+title: "Android Studio setup"
+description: "Install and configure Android Studio for FTC robot development."
+---
+
+Android Studio is the full IDE option for FTC development. It gives you code completion, refactoring, debugging, and direct APK deployment to your Robot Controller device.
+
+## Requirements
+
+- **Android Studio Ladybug (2024.2) or later** — SDK 11.1.0 requires Ladybug; earlier versions are not supported.
+- A computer running Windows, macOS, or Linux with sufficient RAM for Android Studio (8 GB minimum recommended).
+- The FTC Robot Controller project downloaded to your machine. See [Downloading the project](/setup/downloading-project).
+
+<Note>
+  Android Studio Ladybug bundles JDK 21. JDK 21 has deprecated support for Java 1.8, so you will see deprecation warnings during builds. The SDK keeps `sourceCompatibility` and `targetCompatibility` at `VERSION_1_8` to remain compatible with OnBot Java, which only supports Java 1.8. These warnings are expected and do not affect functionality.
+</Note>
+
+## Installing Android Studio
+
+Download Android Studio Ladybug (2024.2) or later from the [official Android Studio site](https://developer.android.com/studio). Follow the installer for your platform. The default installation includes the Android SDK and a bundled JDK—no separate JDK installation is required.
+
+## Importing the project
+
+<Steps>
+  <Step title="Open the import dialog">
+    Launch Android Studio. On the welcome screen, choose **Open** (or use **File → Open** if a project is already open).
+  </Step>
+
+  <Step title="Select the project root">
+    Navigate to the folder where you cloned or extracted the FTC Robot Controller project. Select the root folder (the one that contains `settings.gradle` and `build.gradle`) and click **OK**.
+
+    Android Studio recognizes this as a Gradle project automatically. If prompted, choose **Import project (Eclipse ADT, Gradle, etc.)**.
+  </Step>
+
+  <Step title="Wait for Gradle sync">
+    Android Studio downloads the SDK dependencies from Maven Central and Google. On first import this takes a few minutes depending on your internet connection. Watch the progress bar at the bottom of the IDE window.
+
+    The project pulls the following `org.firstinspires.ftc` modules, all at version **11.1.0**:
+
+    ```groovy build.dependencies.gradle
+    dependencies {
+        implementation 'org.firstinspires.ftc:Inspection:11.1.0'
+        implementation 'org.firstinspires.ftc:Blocks:11.1.0'
+        implementation 'org.firstinspires.ftc:RobotCore:11.1.0'
+        implementation 'org.firstinspires.ftc:RobotServer:11.1.0'
+        implementation 'org.firstinspires.ftc:OnBotJava:11.1.0'
+        implementation 'org.firstinspires.ftc:Hardware:11.1.0'
+        implementation 'org.firstinspires.ftc:FtcCommon:11.1.0'
+        implementation 'org.firstinspires.ftc:Vision:11.1.0'
+        implementation 'androidx.appcompat:appcompat:1.2.0'
+    }
+    ```
+  </Step>
+</Steps>
+
+## Building and running on a device
+
+<Steps>
+  <Step title="Connect the Robot Controller device">
+    Connect your REV Control Hub or Android RC phone to your computer with a USB cable. Enable **USB debugging** on the device (Settings → Developer options → USB debugging).
+  </Step>
+
+  <Step title="Select the device">
+    In the Android Studio toolbar, open the device dropdown (next to the run configuration selector) and choose your connected device.
+  </Step>
+
+  <Step title="Select the TeamCode run configuration">
+    The project has two modules: `FtcRobotController` and `TeamCode`. Make sure **TeamCode** is selected in the run configuration dropdown, not `FtcRobotController`.
+  </Step>
+
+  <Step title="Run">
+    Click the green **Run** button or press **Shift+F10**. Android Studio builds the APK and installs it on the device. The Robot Controller app restarts and your OpModes are available immediately.
+  </Step>
+</Steps>
+
+## Connecting via Wi-Fi ADB
+
+You can deploy wirelessly once the device has been connected via USB at least once.
+
+<Tabs>
+  <Tab title="Android 11 and later (Wireless debugging)">
+    1. On the device, go to **Settings → Developer options → Wireless debugging** and enable it.
+    2. Tap **Pair device with pairing code** and note the IP address, port, and pairing code shown.
+    3. In Android Studio, open **Device Manager** (View → Tool Windows → Device Manager), click the Wi-Fi icon, and enter the pairing details.
+    4. After pairing, the device appears in the device dropdown and you can deploy over Wi-Fi.
+  </Tab>
+  <Tab title="Android 10 and earlier (ADB TCP)">
+    1. Connect the device via USB and confirm it appears with `adb devices`.
+    2. Enable TCP mode:
+
+    ```bash
+    adb tcpip 5555
+    ```
+
+    3. Find the device's IP address in **Settings → About phone → Status → IP address**.
+    4. Connect wirelessly:
+
+    ```bash
+    adb connect <device-ip>:5555
+    ```
+
+    5. Disconnect the USB cable. The device now appears in the Android Studio device dropdown.
+  </Tab>
+</Tabs>
+
+<Tip>
+  The REV Control Hub runs Android and supports both methods above. Use **Wireless debugging** (Android 11+) if your Control Hub firmware is recent enough, or ADB TCP for older firmware.
+</Tip>
+
+## Javadoc reference
+
+The FTC SDK Javadoc is available online at [javadoc.io/doc/org.firstinspires.ftc](https://javadoc.io/doc/org.firstinspires.ftc). Android Studio also resolves the sources and Javadoc automatically from the Maven artifacts, so hovering over SDK classes and methods in the editor shows inline documentation.

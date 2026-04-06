@@ -1,0 +1,96 @@
+---
+title: 'OnBot Java'
+description: 'Write and build Java OpModes directly on the Robot Controller — no Android Studio or laptop required.'
+---
+
+OnBot Java (OBJ) is a browser-based Java IDE built into the Robot Controller app. You connect to the robot's Wi-Fi network, open the Program and Manage web interface, and write, build, and deploy Java code entirely from a browser — no Android Studio installation needed.
+
+<Note>
+  If you are programming with Blocks or OnBot Java, you do not need to download the FtcRobotController repository at all.
+</Note>
+
+## Accessing OnBot Java
+
+<Steps>
+  <Step title="Connect to the Robot Controller">
+    Connect your laptop or tablet to the Robot Controller's Wi-Fi network (or Wi-Fi Direct access point).
+  </Step>
+  <Step title="Open Program and Manage">
+    Navigate to `http://192.168.49.1:8080` in a browser to reach the Robot Controller Console. Select **Program and Manage**.
+  </Step>
+  <Step title="Open the OnBot Java editor">
+    Click the **OnBot Java** tab. The editor loads with your existing files in the left-hand file pane.
+  </Step>
+</Steps>
+
+## Java version support
+
+OnBot Java compiles against **Java 1.8 (Java 8)**. To keep Android Studio–developed code compatible with OnBot Java, the SDK's `targetCompatibility` and `sourceCompatibility` are also set to `VERSION_1_8`.
+
+<Tip>
+  Java 8 language features (lambdas, streams, etc.) are available as an opt-in beta. Open **OnBot Java Settings** and enable **Enable beta Java 8 support**. Java 8 code requires Android 7.0 Nougat or later on the Robot Controller device.
+</Tip>
+
+## Creating a new file
+
+The new file workflow lets you:
+
+- Start from an **Example Project** (a curated sample with all its dependencies)
+- Create a **custom OpMode** from a blank template (TeleOp or Autonomous)
+- Add a plain **Java class** (for helper classes, hardware abstractions, etc.)
+
+<Steps>
+  <Step title="Click the new-file button">
+    In the left pane, click the **+** (new file) button to open the new file dialog.
+  </Step>
+  <Step title="Choose a file type">
+    Select **Team OpMode**, **Example Project**, or **Other** from the **File type** dropdown.
+  </Step>
+  <Step title="Select a sample or template">
+    For **Example Project**, a second dropdown populates with available projects. Selecting a project pulls in all related files automatically — for example, selecting `ConceptExternalHardwareClass` also adds `RobotHardware.java`.
+  </Step>
+  <Step title="Name the file">
+    Enter a class name. **The first character must be uppercase.** Files whose names start with a lowercase letter will build but cannot be renamed afterward.
+  </Step>
+  <Step title="Click Build">
+    Save and build. Errors appear inline; clicking an error jumps to the offending line.
+  </Step>
+</Steps>
+
+<Warning>
+  OnBot Java file names must begin with an uppercase letter. A lowercase-first filename will compile successfully but the rename operation will fail.
+</Warning>
+
+## Projects (SDK 11.0+)
+
+A **project** is a collection of related files grouped under a named directory in the left pane. Projects appear in the **Example Project** dropdown when you create a new file. They simplify multi-file samples: selecting a project imports every dependent class in one step.
+
+For example, the `ConceptExternalHardwareClass` project automatically includes `RobotHardware.java` alongside the main OpMode file.
+
+## Editor features
+
+| Feature | Details |
+|---|---|
+| Auto-import | Missing imports are resolved automatically in most cases |
+| Autocomplete | Context-aware suggestions for methods, fields, and types |
+| Code folding | Expand and collapse code sections; the copyright header collapses automatically on load |
+| Error navigation | Click a build error to jump to the exact line |
+
+## Source code backup
+
+Every successful build automatically saves a ZIP of your OnBot Java source files. The last **30 builds** are retained in a rolling window. If code is accidentally deleted or corrupted, you can download a previous build's ZIP from the Robot Controller Console to recover your work.
+
+## External libraries
+
+OnBot Java supports uploading external `.jar` libraries through the Program and Manage interface. Uploaded libraries appear in the file pane and are available to all OnBot Java files at compile time.
+
+## Building and downloading compiled output
+
+Click **Build Everything** (or the build button in the toolbar) to compile all files. After a successful build, the compiled `.dex` output is automatically loaded by the Robot Controller — no manual installation step is required. You can also download the compiled files from the Program and Manage page for local inspection.
+
+## Limitations
+
+- Java 1.8 only (no newer language features without the beta opt-in)
+- No integrated debugger; use `telemetry` for runtime inspection
+- Not suitable for large projects with many interdependent modules — use Android Studio for those
+- EasyOpenCV's `CameraFactory` requires SDK 9.1 or later in OnBot Java

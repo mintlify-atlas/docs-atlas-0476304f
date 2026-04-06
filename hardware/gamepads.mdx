@@ -1,0 +1,299 @@
+---
+title: "Gamepads"
+description: "Read joystick axes, buttons, triggers, and d-pad inputs from gamepad1 and gamepad2 in your OpMode."
+---
+
+## Overview
+
+Every OpMode exposes two gamepad fields: `gamepad1` and `gamepad2`. These are automatically updated by the SDK at the start of each loop iteration. You read them like any other field — no setup required.
+
+```java
+// POV drive example from BasicOpMode_Linear.java
+double drive = -gamepad1.left_stick_y;   // forward/backward
+double turn  =  gamepad1.right_stick_x;  // left/right turn
+
+leftPower  = Range.clip(drive + turn, -1.0, 1.0);
+rightPower = Range.clip(drive - turn, -1.0, 1.0);
+
+leftDrive.setPower(leftPower);
+rightDrive.setPower(rightPower);
+```
+
+---
+
+## Joystick axes
+
+| Field | Type | Range | Description |
+|-------|------|-------|-------------|
+| `left_stick_x` | `float` | `-1.0` to `1.0` | Left stick horizontal (right is positive) |
+| `left_stick_y` | `float` | `-1.0` to `1.0` | Left stick vertical (**up is negative**) |
+| `right_stick_x` | `float` | `-1.0` to `1.0` | Right stick horizontal (right is positive) |
+| `right_stick_y` | `float` | `-1.0` to `1.0` | Right stick vertical (**up is negative**) |
+
+<Note>
+Joystick Y axes are inverted: pushing the stick forward (up) returns a **negative** value. Negate `left_stick_y` when mapping to forward drive, as shown in the example above.
+</Note>
+
+---
+
+## Buttons
+
+All button fields are `boolean`. They are `true` while the button is held down.
+
+| Field | Physical button |
+|-------|----------------|
+| `a` | A / Cross |
+| `b` | B / Circle |
+| `x` | X / Square |
+| `y` | Y / Triangle |
+| `left_bumper` | Left bumper (LB) |
+| `right_bumper` | Right bumper (RB) |
+| `left_stick_button` | Left stick click |
+| `right_stick_button` | Right stick click |
+| `back` | Back / Select / Share |
+| `start` | Start / Options |
+| `guide` | Guide / Home / PS button |
+
+```java
+if (gamepad1.a) {
+    claw.setPosition(1.0);  // open claw while A is held
+}
+```
+
+---
+
+## Triggers
+
+Triggers return a `float` between `0.0` (not pressed) and `1.0` (fully pressed).
+
+| Field | Description |
+|-------|-------------|
+| `left_trigger` | Left trigger analog value |
+| `right_trigger` | Right trigger analog value |
+
+```java
+double intakePower = gamepad1.right_trigger;  // variable-speed intake
+intakeMotor.setPower(intakePower);
+```
+
+### Triggers as booleans (SDK 11.1+)
+
+Since SDK 11.1, triggers can also be read as boolean pressed fields, consistent with the edge detection API:
+
+```java
+// Read via edge-detection API (see below)
+boolean rightTriggerPressed  = gamepad1.rightTriggerWasPressed();
+boolean rightTriggerReleased = gamepad1.rightTriggerWasReleased();
+boolean rightTriggerHeld     = gamepad1.right_trigger_pressed;  // boolean field
+```
+
+---
+
+## D-pad
+
+All d-pad fields are `boolean`.
+
+| Field | Direction |
+|-------|-----------|
+| `dpad_up` | Up |
+| `dpad_down` | Down |
+| `dpad_left` | Left |
+| `dpad_right` | Right |
+
+```java
+if (gamepad1.dpad_up) {
+    armMotor.setPower(0.5);
+} else if (gamepad1.dpad_down) {
+    armMotor.setPower(-0.5);
+} else {
+    armMotor.setPower(0);
+}
+```
+
+---
+
+## Edge detection (SDK 10.3+)
+
+Checking `gamepad1.a` directly is `true` for every loop iteration while the button is held. Edge detection lets you react only once per press or release.
+
+The SDK provides named convenience methods for each input:
+
+| Method | Description |
+|--------|-------------|
+| `leftBumperWasPressed()` | Rising edge on left bumper |
+| `leftBumperWasReleased()` | Falling edge on left bumper |
+| `rightBumperWasPressed()` | Rising edge on right bumper |
+| `rightBumperWasReleased()` | Falling edge on right bumper |
+| `leftTriggerWasPressed()` | Rising edge on left trigger |
+| `leftTriggerWasReleased()` | Falling edge on left trigger |
+| `rightTriggerWasPressed()` | Rising edge on right trigger |
+| `rightTriggerWasReleased()` | Falling edge on right trigger |
+| `crossWasPressed()` | Rising edge on cross/A button (PS-style controllers) |
+
+For the boolean state fields:
+
+```java
+// Bumpers
+boolean lbPressed  = gamepad1.leftBumperWasPressed();
+boolean lbReleased = gamepad1.leftBumperWasReleased();
+boolean lbHeld     = gamepad1.left_bumper;
+
+// Triggers
+boolean ltPressed  = gamepad1.leftTriggerWasPressed();
+boolean ltReleased = gamepad1.leftTriggerWasReleased();
+boolean ltHeld     = gamepad1.left_trigger_pressed;
+
+boolean rtPressed  = gamepad1.rightTriggerWasPressed();
+boolean rtReleased = gamepad1.rightTriggerWasReleased();
+boolean rtHeld     = gamepad1.right_trigger_pressed;
+```
+
+### Example: toggle on press
+
+From `ConceptGamepadEdgeDetection.java`:
+
+```java
+while (opModeIsActive()) {
+    // Report left bumper state
+    telemetry.addData("LB Pressed",  gamepad1.leftBumperWasPressed());
+    telemetry.addData("LB Released", gamepad1.leftBumperWasReleased());
+    telemetry.addData("LB Status",   gamepad1.left_bumper);
+
+    // Report right bumper state
+    telemetry.addData("RB Pressed",  gamepad1.rightBumperWasPressed());
+    telemetry.addData("RB Released", gamepad1.rightBumperWasReleased());
+    telemetry.addData("RB Status",   gamepad1.right_bumper);
+
+    // Report left trigger state
+    telemetry.addData("LT Pressed",  gamepad1.leftTriggerWasPressed());
+    telemetry.addData("LT Released", gamepad1.leftTriggerWasReleased());
+    telemetry.addData("LT Status",   gamepad1.left_trigger_pressed);
+
+    telemetry.update();
+    sleep(2000);
+}
+```
+
+<Tip>
+Before SDK 10.3, teams tracked previous button state manually with a `boolean lastA` variable. The built-in edge detection API removes that boilerplate.
+</Tip>
+
+---
+
+## Deadzone handling
+
+Physical joysticks drift slightly from zero even when untouched. Apply a deadzone to prevent unintended movement.
+
+```java
+double rawY = -gamepad1.left_stick_y;
+double drive = Math.abs(rawY) > 0.05 ? rawY : 0.0;  // 5% deadzone
+```
+
+For joystick-based speed control, you can use `Range.clip()` together with the dead zone to ensure safe bounds:
+
+```java
+double power = Range.clip(-gamepad1.left_stick_y, -1.0, 1.0);
+```
+
+---
+
+## Rumble
+
+Supported gamepads have one or two rumble motors. The left motor (`rumble1`) is typically larger; the right (`rumble2`) is smaller.
+
+<Note>
+Rumble support varies by gamepad. Xbox and PS4/PS5 controllers support both motors. The Logitech F310 has no rumble hardware. The Etpark gamepad may only respond to `rumble1`.
+</Note>
+
+### Key rumble methods
+
+| Method | Description |
+|--------|-------------|
+| `rumble(double r1, double r2, int durationMs)` | Set power for each motor for a fixed duration. |
+| `rumble(int durationMs)` | Full-power rumble on both motors for a fixed duration. |
+| `rumbleBlips(int count)` | Play a short series of blips — easy way to give driver feedback. |
+| `runRumbleEffect(RumbleEffect)` | Play a custom sequence built with `RumbleEffect.Builder`. |
+| `stopRumble()` | Stop any active rumble immediately. |
+| `isRumbling()` | Returns `true` if a rumble is currently playing. |
+
+Use `Gamepad.RUMBLE_DURATION_CONTINUOUS` as `durationMs` for an indefinite rumble (stop it manually with `stopRumble()`).
+
+### Example: three blips on button press
+
+From `ConceptGamepadRumble.java`:
+
+```java
+boolean lastA = false;
+
+while (opModeIsActive()) {
+    boolean currentA = gamepad1.a;
+
+    // Trigger rumble only on the rising edge of the A button
+    if (currentA && !lastA) {
+        if (!gamepad1.isRumbling()) {  // avoid overlapping rumbles
+            gamepad1.rumbleBlips(3);
+        }
+    }
+    lastA = currentA;
+
+    telemetry.addData("Rumbling", gamepad1.isRumbling() ? "YES" : "no");
+    telemetry.update();
+    sleep(10);
+}
+```
+
+### Example: trigger-driven rumble power
+
+```java
+if (gamepad1.left_bumper) {
+    // Squeeze triggers to feel the difference in rumble power
+    gamepad1.rumble(gamepad1.left_trigger, gamepad1.right_trigger,
+                    Gamepad.RUMBLE_DURATION_CONTINUOUS);
+} else {
+    gamepad1.stopRumble();
+}
+```
+
+### Example: custom rumble sequence
+
+```java
+Gamepad.RumbleEffect customEffect = new Gamepad.RumbleEffect.Builder()
+    .addStep(0.0, 1.0, 500)  // right motor 100% for 500 ms
+    .addStep(0.0, 0.0, 300)  // pause 300 ms
+    .addStep(1.0, 0.0, 250)  // left motor 100% for 250 ms
+    .addStep(0.0, 0.0, 250)  // pause 250 ms
+    .addStep(1.0, 0.0, 250)  // left motor 100% for 250 ms
+    .build();
+
+// Play when a condition is met (e.g., half-time alert)
+gamepad1.runRumbleEffect(customEffect);
+```
+
+---
+
+## Touchpad (PS4/PS5 gamepads)
+
+PS4 and PS5 DualSense controllers expose a touchpad field. Check whether a finger is touching it:
+
+```java
+if (gamepad1.touchpad) {
+    // Finger is touching the touchpad
+}
+```
+
+---
+
+## Supported gamepads
+
+| Gamepad | Notes |
+|---------|-------|
+| Logitech F310 | No rumble. Set the switch on the back to **D** (not X). |
+| Xbox 360 | Full rumble support (two motors). |
+| PS4 DualShock | Full rumble support. Touchpad supported. |
+| PS5 DualSense | Full rumble support. Touchpad supported. |
+| REV USB PS4 Gamepad (REV-31-2983) | PS4-compatible, supported with standard PS4 mapping. |
+| Logitech Dual Action | Limited support; use Logitech F310 where possible. |
+
+<Warning>
+Only gamepads on the [FTC approved list](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/guide_to_legal_equipment/guide_to_legal_equipment.html) are legal for competition use. Check the current season's legal equipment guide before selecting hardware.
+</Warning>

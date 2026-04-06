@@ -1,97 +1,83 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "FTC Robot Controller SDK"
+description: "The official SDK for programming FIRST Tech Challenge competition robots using Java, OnBot Java, or Blocks."
 ---
 
-## Setting up
+Welcome to the **FTC Robot Controller SDK** documentation. This SDK provides everything you need to write, deploy, and run robot control software for FIRST Tech Challenge competitions — from beginner-friendly Blocks programming to full Android Studio Java development.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Write and deploy your first OpMode in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Android Studio Setup" icon="android" href="/setup/android-studio">
+    Set up your development environment
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="OpMode Overview" icon="code" href="/programming/opmode-overview">
+    Learn the OpMode programming model
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Sample OpModes" icon="folder-open" href="/guides/sample-opmodes">
+    Explore ready-to-use code examples
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is the FTC SDK?
 
-Everything you need to create world-class documentation.
+The FTC Robot Controller SDK is the Android application that runs on your robot's Control Hub or Android phone. It manages hardware communication, runs your OpModes, and connects to the Driver Station app during competition matches.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+You can program your robot in three ways:
 
-## Need inspiration?
+<CardGroup cols={3}>
+  <Card title="Blocks" icon="puzzle-piece" href="/guides/blocks">
+    Visual drag-and-drop programming — no prior coding experience needed
+  </Card>
+  <Card title="OnBot Java" icon="browser" href="/guides/onbot-java">
+    Write Java directly in your browser — no Android Studio required
+  </Card>
+  <Card title="Android Studio" icon="laptop-code" href="/setup/android-studio">
+    Full Java development with the complete SDK in Android Studio
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Get up and running
+
+<Steps>
+  <Step title="Download the project">
+    Clone the repository or download a ZIP from the [Releases page](https://github.com/FIRST-Tech-Challenge/FtcRobotController/releases).
+  </Step>
+  <Step title="Set up Android Studio">
+    Install Android Studio Ladybug (2024.2) or later and import the project.
+  </Step>
+  <Step title="Write your first OpMode">
+    Copy a sample OpMode into your TeamCode module, remove `@Disabled`, and customize it for your robot.
+  </Step>
+  <Step title="Deploy to your robot">
+    Build and install the app on your Control Hub or RC phone using Android Studio's Run button.
+  </Step>
+</Steps>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Hardware Map" icon="microchip" href="/programming/hardware-map">
+    Access motors, servos, and sensors by name from your robot's configuration
+  </Card>
+  <Card title="Motors & Servos" icon="gear" href="/hardware/motors-servos">
+    Control DC motors with encoders and servos with precise positioning
+  </Card>
+  <Card title="IMU & Navigation" icon="compass" href="/hardware/imu">
+    Use the universal IMU interface for orientation and gyro-based driving
+  </Card>
+  <Card title="Vision & AprilTags" icon="camera" href="/vision/apriltag">
+    Detect AprilTags and process camera feeds with VisionPortal
+  </Card>
+  <Card title="Gamepads" icon="gamepad" href="/hardware/gamepads">
+    Read joysticks, buttons, triggers, and edge detection from two gamepads
+  </Card>
+  <Card title="Telemetry" icon="chart-line" href="/programming/telemetry">
+    Send real-time data to the Driver Station display
+  </Card>
+</CardGroup>
+
+<Note>
+  The current SDK version is **11.1.0**, built for the **DECODE (2025–2026)** competition season. Always ensure your Robot Controller and Driver Station apps are on the same version.
+</Note>

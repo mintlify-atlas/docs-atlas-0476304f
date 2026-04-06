@@ -1,0 +1,376 @@
+---
+title: "Hardware API Reference"
+description: "Reference for HardwareMap, DcMotor/DcMotorEx, Servo, CRServo, IMU, and Telemetry in the FTC SDK."
+---
+
+The FTC SDK models every physical device on the robot as a Java object retrieved from `HardwareMap`. This page covers the most commonly used hardware interfaces.
+
+<Note>
+Always retrieve hardware devices from `hardwareMap` during the **init phase** of your OpMode — never on-demand inside the run loop. I2C devices are initialized on first retrieval (since SDK 8.0), so late retrieval causes a brief hang.
+</Note>
+
+---
+
+## HardwareMap
+
+`HardwareMap` maps device names (set in the Robot Controller configuration) to hardware objects.
+
+### Methods
+
+<ResponseField name="get(Class<T> classOrInterface, String deviceName)" type="T">
+  Retrieves a hardware device by its Java type and configuration name. Throws `IllegalArgumentException` if no device with that name and type exists in the active configuration.
+
+  <Expandable title="Parameters">
+    <ParamField path="classOrInterface" type="Class<T>" required>
+      The Java class or interface the device should implement. Common types: `DcMotor.class`, `DcMotorEx.class`, `Servo.class`, `CRServo.class`, `IMU.class`, `WebcamName.class`.
+    </ParamField>
+    <ParamField path="deviceName" type="String" required>
+      The name assigned to the device in the Robot Controller configuration file. Case-sensitive.
+    </ParamField>
+  </Expandable>
+
+  ```java
+  DcMotor leftDrive   = hardwareMap.get(DcMotor.class,   "left_drive");
+  Servo   clawServo   = hardwareMap.get(Servo.class,     "claw");
+  IMU     imu         = hardwareMap.get(IMU.class,       "imu");
+  WebcamName webcam   = hardwareMap.get(WebcamName.class,"Webcam 1");
+  ```
+
+  <Tip>
+  Use `DcMotorEx.class` instead of `DcMotor.class` when connected to a REV Control/Expansion Hub to access velocity and PIDF control features.
+  </Tip>
+</ResponseField>
+
+---
+
+## DcMotor / DcMotorEx
+
+`DcMotor` is the standard interface for DC motors. `DcMotorEx` extends it with velocity-based and PIDF control, available on REV Control and Expansion Hubs.
+
+### Power and Direction
+
+<ResponseField name="setPower(double power)" type="void">
+  Commands the motor to run at the specified power level.
+
+  <Expandable title="Parameters">
+    <ParamField path="power" type="double" required>
+      Motor power. Range: **-1.0** (full reverse) to **1.0** (full forward). A value of **0.0** stops the motor (behavior depends on `ZeroPowerBehavior`).
+    </ParamField>
+  </Expandable>
+
+  ```java
+  leftDrive.setPower(0.75);   // 75% forward
+  rightDrive.setPower(-0.5);  // 50% reverse
+  ```
+</ResponseField>
+
+<ResponseField name="getPower()" type="double">
+  Returns the last power value set via `setPower()`. Range: -1.0 to 1.0.
+</ResponseField>
+
+<ResponseField name="setDirection(DcMotorSimple.Direction direction)" type="void">
+  Sets the positive direction of the motor. Useful when two motors on the same drivetrain face opposite directions.
+
+  <Expandable title="Parameters">
+    <ParamField path="direction" type="Direction" required>
+      `Direction.FORWARD` or `Direction.REVERSE`.
+    </ParamField>
+  </Expandable>
+
+  ```java
+  leftDrive.setDirection(DcMotor.Direction.REVERSE);
+  rightDrive.setDirection(DcMotor.Direction.FORWARD);
+  ```
+</ResponseField>
+
+### Run Modes
+
+<ResponseField name="setMode(DcMotor.RunMode mode)" type="void">
+  Sets the motor's run mode, which determines how the motor controller interprets `setPower()` and `setTargetPosition()`.
+
+  <Expandable title="RunMode values">
+    <ResponseField name="STOP_AND_RESET_ENCODER" type="RunMode">
+      Stops the motor and resets the encoder count to zero. Always call this before setting a target position.
+    </ResponseField>
+    <ResponseField name="RUN_WITHOUT_ENCODER" type="RunMode">
+      Power is applied directly with no encoder feedback. Use for simple open-loop control.
+    </ResponseField>
+    <ResponseField name="RUN_USING_ENCODER" type="RunMode">
+      The motor controller uses encoder feedback to maintain a constant velocity proportional to the requested power. More consistent speed under varying load.
+    </ResponseField>
+    <ResponseField name="RUN_TO_POSITION" type="RunMode">
+      The motor controller drives toward the target set by `setTargetPosition()`. Must call `setTargetPosition()` **before** setting this mode, then call `setPower()` with a positive value to start movement.
+    </ResponseField>
+  </Expandable>
+
+  ```java
+  motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+  motor.setTargetPosition(1000);
+  motor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+  motor.setPower(0.5);
+  while (motor.isBusy() && opModeIsActive()) { /* wait */ }
+  motor.setPower(0);
+  ```
+</ResponseField>
+
+### Position Control
+
+<ResponseField name="setTargetPosition(int position)" type="void">
+  Sets the target encoder position for `RUN_TO_POSITION` mode. Must be called before switching to `RUN_TO_POSITION`.
+
+  <Expandable title="Parameters">
+    <ParamField path="position" type="int" required>
+      Target position in encoder ticks. The direction of movement is inferred from the current position relative to the target.
+    </ParamField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="getCurrentPosition()" type="int">
+  Returns the current encoder count in ticks. Zero after `STOP_AND_RESET_ENCODER`.
+</ResponseField>
+
+<ResponseField name="isBusy()" type="boolean">
+  Returns `true` if the motor is actively moving toward its target in `RUN_TO_POSITION` mode. Returns `false` when the target is reached or in other run modes.
+
+  <Warning>
+  `isBusy()` returns `false` immediately if the motor is not in `RUN_TO_POSITION` mode. Calling it in other modes logs a warning (fixed in SDK 7.1).
+  </Warning>
+</ResponseField>
+
+<ResponseField name="setZeroPowerBehavior(DcMotor.ZeroPowerBehavior behavior)" type="void">
+  Determines what happens when power is set to 0.0.
+
+  <Expandable title="ZeroPowerBehavior values">
+    <ResponseField name="FLOAT" type="ZeroPowerBehavior">
+      Motor coasts to a stop. Less resistance, less precise.
+    </ResponseField>
+    <ResponseField name="BRAKE" type="ZeroPowerBehavior">
+      Motor actively resists movement. More precise stopping. Default for most REV Hub motor ports.
+    </ResponseField>
+  </Expandable>
+
+  ```java
+  motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+  ```
+</ResponseField>
+
+### DcMotorEx Extended Methods
+
+<Note>
+`DcMotorEx` methods require the motor to be connected to a REV Control Hub or Expansion Hub. Cast or retrieve as `DcMotorEx.class` to access these APIs.
+</Note>
+
+<ResponseField name="setVelocity(double angularRate)" type="void">
+  Commands the motor to run at a specific velocity in encoder ticks per second (or in the unit specified by the overload). Requires `RUN_USING_ENCODER` mode.
+</ResponseField>
+
+<ResponseField name="getVelocity()" type="double">
+  Returns the current motor velocity in encoder ticks per second.
+</ResponseField>
+
+<ResponseField name="setPIDFCoefficients(RunMode mode, PIDFCoefficients coefficients)" type="void">
+  Sets custom PIDF (Proportional, Integral, Derivative, Feed-Forward) coefficients for the specified run mode. Useful for tuning velocity or position control.
+
+  ```java
+  DcMotorEx motorEx = hardwareMap.get(DcMotorEx.class, "arm_motor");
+  motorEx.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+  motorEx.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+      new PIDFCoefficients(10, 0.5, 0, 11.7));
+  ```
+</ResponseField>
+
+---
+
+## Servo
+
+Standard positional servo with a configurable range of motion.
+
+<ResponseField name="setPosition(double position)" type="void">
+  Commands the servo to move to the specified position.
+
+  <Expandable title="Parameters">
+    <ParamField path="position" type="double" required>
+      Target position. Range: **0.0** to **1.0**, mapping to the servo's full mechanical range (typically 0° to 270° or similar, depending on hardware). Clipped if outside range.
+    </ParamField>
+  </Expandable>
+
+  ```java
+  clawServo.setPosition(0.0); // fully open
+  clawServo.setPosition(0.5); // midpoint
+  clawServo.setPosition(1.0); // fully closed
+  ```
+</ResponseField>
+
+<ResponseField name="getPosition()" type="double">
+  Returns the last commanded position (0.0–1.0). Not a real-time feedback value — servos have no position sensor in the SDK.
+</ResponseField>
+
+<ResponseField name="setDirection(Servo.Direction direction)" type="void">
+  Reverses the polarity of the servo. `Direction.REVERSE` causes position 0.0 to map to the physical maximum and 1.0 to the minimum.
+</ResponseField>
+
+<ResponseField name="scaleRange(double min, double max)" type="void">
+  Restricts the servo's usable range to a sub-range of 0.0–1.0. After calling this, `setPosition(0.0)` maps to `min` and `setPosition(1.0)` maps to `max`.
+
+  <Expandable title="Parameters">
+    <ParamField path="min" type="double" required>
+      Lower bound of the scaled range (0.0–1.0).
+    </ParamField>
+    <ParamField path="max" type="double" required>
+      Upper bound of the scaled range (0.0–1.0).
+    </ParamField>
+  </Expandable>
+
+  ```java
+  // Restrict claw servo to 20%–80% of its physical range
+  clawServo.scaleRange(0.2, 0.8);
+  clawServo.setPosition(0.0); // moves to 20% of physical range
+  clawServo.setPosition(1.0); // moves to 80% of physical range
+  ```
+
+  <Note>
+  As of SDK 10.3, `scaleRange()` is applied independently of `setDirection()`. Reversing a servo after scaling will correctly invert within the scaled range.
+  </Note>
+</ResponseField>
+
+---
+
+## CRServo (Continuous Rotation Servo)
+
+Continuous rotation servos behave like motors — they spin continuously at a commanded speed rather than moving to a position.
+
+<ResponseField name="setPower(double power)" type="void">
+  Sets the rotation speed and direction.
+
+  <Expandable title="Parameters">
+    <ParamField path="power" type="double" required>
+      **-1.0** (full reverse) to **1.0** (full forward). **0.0** stops the servo.
+    </ParamField>
+  </Expandable>
+
+  ```java
+  CRServo intakeWheel = hardwareMap.get(CRServo.class, "intake");
+  intakeWheel.setPower(1.0);  // spin in
+  intakeWheel.setPower(-1.0); // spin out
+  intakeWheel.setPower(0.0);  // stop
+  ```
+</ResponseField>
+
+<ResponseField name="setDirection(DcMotorSimple.Direction direction)" type="void">
+  Reverses the positive direction. `Direction.FORWARD` or `Direction.REVERSE`.
+</ResponseField>
+
+---
+
+## IMU
+
+The universal IMU interface works with both the BNO055 (original Control Hub) and BHI260AP (newer Control Hub). Always specify the hub orientation when initializing.
+
+```java
+IMU imu = hardwareMap.get(IMU.class, "imu");
+
+IMU.Parameters parameters = new IMU.Parameters(
+    new RevHubOrientationOnRobot(
+        RevHubOrientationOnRobot.LogoFacingDirection.UP,
+        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
+    )
+);
+imu.initialize(parameters);
+```
+
+### Methods
+
+<ResponseField name="initialize(IMU.Parameters params)" type="boolean">
+  Initializes the IMU with the specified hub orientation. Must be called before reading angles. Returns `true` on success.
+
+  <Expandable title="Parameters">
+    <ParamField path="params" type="IMU.Parameters" required>
+      Contains a `RevHubOrientationOnRobot` (or `Rev9AxisImuOrientationOnRobot` for the REV 9-Axis IMU) specifying how the hub is mounted on the robot. Correct orientation is critical for accurate angle readings.
+    </ParamField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="getRobotYawPitchRollAngles()" type="YawPitchRollAngles">
+  Returns the robot's current orientation as yaw, pitch, and roll angles in the Robot Coordinate System. Angles are relative to the orientation at the time of the last `resetYaw()` call (or power-on if never reset).
+
+  ```java
+  YawPitchRollAngles angles = imu.getRobotYawPitchRollAngles();
+  double yaw   = angles.getYaw(AngleUnit.DEGREES);
+  double pitch = angles.getPitch(AngleUnit.DEGREES);
+  double roll  = angles.getRoll(AngleUnit.DEGREES);
+  ```
+</ResponseField>
+
+<ResponseField name="getRobotAngularVelocity(AngleUnit unit)" type="AngularVelocity">
+  Returns the robot's current rotational velocity around each axis.
+
+  <Expandable title="Parameters">
+    <ParamField path="unit" type="AngleUnit" required>
+      `AngleUnit.DEGREES` or `AngleUnit.RADIANS`.
+    </ParamField>
+  </Expandable>
+
+  ```java
+  AngularVelocity vel = imu.getRobotAngularVelocity(AngleUnit.DEGREES);
+  double yawRate = vel.zRotationRate; // degrees per second
+  ```
+</ResponseField>
+
+<ResponseField name="resetYaw()" type="void">
+  Zeros the yaw angle at the current heading. Does not affect pitch or roll. Call this at the start of an OpMode to establish a known reference heading.
+
+  ```java
+  imu.resetYaw();
+  // From now on, yaw == 0 means "the direction the robot is facing right now"
+  ```
+</ResponseField>
+
+---
+
+## Telemetry
+
+`Telemetry` sends data to the Driver Station display. Data is buffered locally until `update()` is called.
+
+<ResponseField name="addData(String caption, Object value)" type="Item">
+  Adds a key-value pair to the telemetry buffer. The value is converted to a string via `toString()`. Supports printf-style format strings as an overload.
+
+  ```java
+  telemetry.addData("Status", "Running");
+  telemetry.addData("Motor Power", "%.2f", motor.getPower());
+  telemetry.addData("Encoder Count", motor.getCurrentPosition());
+  ```
+</ResponseField>
+
+<ResponseField name="addLine(String line)" type="Line">
+  Adds a plain text line to the telemetry buffer. Useful for separators or multi-part messages.
+
+  ```java
+  telemetry.addLine("--- Drive Stats ---");
+  ```
+</ResponseField>
+
+<ResponseField name="update()" type="boolean">
+  Transmits all buffered telemetry items to the Driver Station and clears the buffer. Call once per loop iteration. Returns `true` if the transmission was sent.
+
+  ```java
+  telemetry.addData("Heading", heading);
+  telemetry.update(); // send to Driver Station
+  ```
+</ResponseField>
+
+<ResponseField name="setMsTransmissionInterval(int ms)" type="void">
+  Sets the minimum interval between telemetry transmissions in milliseconds. The default is 250 ms. Reducing this increases Driver Station update frequency at the cost of more network traffic.
+
+  ```java
+  telemetry.setMsTransmissionInterval(50); // 20 Hz updates
+  ```
+</ResponseField>
+
+<ResponseField name="setNumDecimalPlaces(int places)" type="void">
+  Sets how many decimal places are shown when formatting `double` and `float` values. Added in SDK 10.0.
+
+  ```java
+  telemetry.setNumDecimalPlaces(3);
+  telemetry.addData("Velocity", motor.getPower()); // shows e.g. "0.750"
+  ```
+</ResponseField>
